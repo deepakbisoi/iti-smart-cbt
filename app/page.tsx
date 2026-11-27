@@ -1,7 +1,25 @@
 "use client";
-import {useEffect,useState} from "react";import {createClient} from "@/lib/supabase/client";import {useParams,useRouter} from "next/navigation";
-type Result={score:number;total_questions:number;correct_count:number;wrong_count:number;unanswered_count:number;percentage:number;};
-export default function ResultPage(){const {id}=useParams<{id:string}>();const router=useRouter();const [r,setR]=useState<Result|null>(null);const [err,setErr]=useState("");
- useEffect(()=>{(async()=>{const s=createClient();const {data,error}=await s.from("attempts").select("score,total_questions,correct_count,wrong_count,unanswered_count,percentage").eq("id",id).single();if(error)setErr(error.message);else setR(data);})();},[id]);
- return <><header className="top"><div className="brand">ITI SMART CBT • RESULT</div></header><main className="wrap"><section className="card"><h1>Examination Result</h1>{err&&<p className="error">{err}</p>}{r&&<><div className="stat">{r.percentage??0}%</div><p>Score: {r.score} / {r.total_questions}</p><div className="grid"><p>Correct: <b>{r.correct_count}</b></p><p>Wrong: <b>{r.wrong_count}</b></p><p>Unanswered: <b>{r.unanswered_count}</b></p></div></>}<button className="btn" onClick={()=>router.push("/dashboard")}>Back to dashboard</button></section></main></>;
+import { useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { useRouter } from "next/navigation";
+
+export default function Home() {
+  const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
+  const [error,setError]=useState(""); const [busy,setBusy]=useState(false);
+  const router=useRouter();
+  async function login(e:React.FormEvent){e.preventDefault();setBusy(true);setError("");
+    try { const supabase=createClient(); const {error}=await supabase.auth.signInWithPassword({email,password});
+      if(error) throw error; router.push("/dashboard"); router.refresh();
+    } catch(err){setError(err instanceof Error?err.message:"Login failed");}
+    finally{setBusy(false);}
+  }
+  return <><header className="top"><div className="brand">ITI SMART CBT</div><span>TURNER EDITION</span></header>
+    <main className="wrap"><section className="card" style={{maxWidth:520,margin:"38px auto"}}>
+      <span className="tag">PHASE 1 • STUDENT & ADMIN</span><h1>Welcome to ITI SMART CBT</h1>
+      <p className="muted">Sign in using the email and password created by your administrator.</p>
+      <form onSubmit={login}><label>Email / Student email</label><input className="field" type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="student@example.com"/>
+      <label>Password</label><input className="field" type="password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter password"/>
+      {error&&<p className="error">{error}</p>}<button className="btn" disabled={busy} style={{width:"100%"}}>{busy?"Signing in...":"Login"}</button></form>
+      <p className="muted"><small>Accounts are created by the ITI SMART CBT administrator. Public self-registration is disabled.</small></p>
+    </section></main></>;
 }
