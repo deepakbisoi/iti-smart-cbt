@@ -126,10 +126,8 @@ export default function ExamPage() {
       setBusy(false);
     }
   }, [router]);
-
-  }, [ends, submit]);
     useEffect(() => {
-
+if (!ends || submittedRef.current) return;
     const updateTimer = () => {
       const seconds = Math.max(
         0,
