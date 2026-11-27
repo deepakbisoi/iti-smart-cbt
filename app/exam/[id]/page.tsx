@@ -86,7 +86,7 @@ export default function ExamPage() {
     }
   }
 
-  async function submit(autoSubmit = false) {
+  const submit = useCallback(async (autoSubmit = false) => {
     if (!attemptRef.current || submittingRef.current || submittedRef.current) {
       return;
     }
@@ -125,10 +125,10 @@ export default function ExamPage() {
     } finally {
       setBusy(false);
     }
-  }
+  }, [router]);
 
-  useEffect(() => {
-    if (!ends || submittedRef.current) return;
+  }, [ends, submit]);
+    useEffect(() => {
 
     const updateTimer = () => {
       const seconds = Math.max(
@@ -147,9 +147,8 @@ export default function ExamPage() {
 
     const timer = setInterval(updateTimer, 1000);
 
-    return () => clearInterval(timer);
-  }, [ends]);
-
+    return () => clearInterval(timer)
+}, [ends, submit]);
   const minutes = Math.floor(remaining / 60);
   const seconds = remaining % 60;
   const q = questions[index];
