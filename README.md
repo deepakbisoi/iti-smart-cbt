@@ -1,68 +1,55 @@
-# ITI SMART CBT — Phase 1 Starter (Turner)
+# ITI SMART CBT — Turner
 
-A mobile-friendly Next.js + Supabase starter for an ITI computer-based test platform.
+Website and installable phone app (PWA) for ITI computer based tests. Next.js + Supabase, hosted on Vercel.
 
-## Important status
+## Setup (in this order)
 
-This ZIP contains the website source code and a database hardening SQL file. Your current Supabase database has the base tables and initial RLS policies created during the guided setup. **The exam RPC functions in `supabase/phase1_functions.sql` must be installed and tested before students can start or submit a real exam.** Do not use this starter for a high-stakes or official exam until security, timer enforcement, autosave/recovery, load testing and admin permissions have been independently tested.
-
-## 1. Supabase keys
-
-In Supabase Dashboard → Project Settings → API, copy:
-- Project URL
-- Publishable key (older projects may label this anon/public key)
-
-Create `.env.local` in the project root using `.env.example`. Never put a secret/service-role key in a `NEXT_PUBLIC_` variable or in browser code.
-
-## 2. Install dependencies
-
-Requires Node.js 20.9+.
-
-```bash
-npm install
-npm run dev
-```
-
-## 3. Deploy from a phone
-
-1. Create a GitHub repository named `iti-smart-cbt`.
-2. Upload the extracted project files and folders (not the ZIP itself).
-3. Import the repository at https://vercel.com/new.
-4. In Vercel → Project → Settings → Environment Variables, add:
+1. **Database:** Supabase → SQL Editor → paste all of `supabase/setup.sql` → Run.
+   It keeps your rows, but replaces the security rules on the app tables and may adjust column types. Take a backup first.
+2. **Questions:** load the starter question file (kept privately, not in this repository because it holds the answers) the same way; questions arrive as drafts.
+3. **First admin** (skip if you have one): use the lines at the bottom of `setup.sql`.
+4. **Vercel → Settings → Environment Variables:**
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-5. Deploy.
+   - `SUPABASE_SERVICE_ROLE_KEY` (secret key; never put it in GitHub, never prefix it with `NEXT_PUBLIC_`)
+5. Upload this code to GitHub, keeping the folder structure. Vercel deploys it.
 
-You can also use GitHub's mobile website to upload files, but uploading a whole folder tree from a phone can be awkward. A GitHub web upload or a browser-based editor is usually easier than editing source files on a phone.
+## Using it
 
-## 4. Create users
+1. Admin → Students: add one by one or from CSV.
+2. Admin → Questions: check the drafts (filter by module), then **Approve**.
+3. Admin → Exams → New exam → choose a pattern or modules → **Build paper** → Save questions → Publish → Create code.
+4. Students log in with Student ID, enter the code, pass the camera/microphone check and start.
+5. Admin → Results: marks, warnings log, CSV download, retake.
 
-Create users in Supabase → Authentication → Users. Then insert matching rows into `public.profiles`. Use an admin-only server process for bulk account creation; never expose the Supabase service-role key in the browser.
+## Paper patterns
 
-## 5. Database compatibility
+| Pattern | Questions | Marks | Time |
+|---|---|---|---|
+| Monthly test | 20 TT, 10 WSC, 10 ED, 10 ES | 50 | 60 min |
+| 1st year / 2nd year / combined mock | 38 TT, 6 WSC, 6 ED, 25 ES | 150 | 120 min |
+| Module-wise | your choice | your choice | your choice |
 
-The app expects the tables created in the guided setup:
-`profiles`, `exams`, `exam_access_codes`, `questions`, `exam_questions`, `attempts`, `attempt_answers`.
+Mock counts follow the DGT AITT July 2025 CBT guidelines for 2-year engineering trades. Check the latest DGT circular before each session.
 
-Run `supabase/phase1_functions.sql` in the Supabase SQL Editor after reviewing it. It adds server-side RPC functions for starting, reading and submitting an attempt. This script is intended for the schema from the guided setup.
+Practice tests hide any question that is in a **published official exam**. Unpublish an old exam to return its questions to practice, or untick "practice" on a question to keep it for official exams only.
 
-## Current app features
+## Exam monitoring
 
-- Email/password Supabase login
-- Role-based student/admin landing pages
-- Published exam listing for students
-- Admin overview counts and exam list
-- Access-code entry UI
-- Exam question navigation UI
-- Result summary UI
+Per exam: camera (no face, second person, movement, covered camera) and microphone (talking/loud sound).
+Leaving the screen or full screen also counts. At the warning limit (default 3) the exam is submitted and an alarm sounds.
+Video and sound are analysed on the student's device and are not recorded or uploaded.
 
-## Not yet complete
+**Limits:** a website cannot stop screenshots on every device or a photo taken with a second phone, and a skilled user can get around browser checks.
+Noise or poor light can cause false warnings. Keep an invigilator in the room, tell students about monitoring, and test in your own lab first.
 
-- Admin CRUD for questions and exams
-- Bulk student import and Student ID login alias
-- Access-code creation UI
-- Full result review with each correct/incorrect answer
-- Autosave and resume after network interruption
-- Production-grade timer/anti-cheating controls
-- AI syllabus question generator and review workflow
-- Audit logs, rate limits, backups and load/security testing
+## Phone app
+
+Open the website in Chrome → ⋮ → "Add to Home screen" / "Install app". Internet is required during a test.
+
+## Not included
+
+Instructor role, Play Store APK, bilingual question papers, AI question generation, full offline exams.
+
+Starter questions are written from DGT syllabus topics. They are not past examination papers.
+Syllabus: https://dgt.gov.in/sites/default/files/2023-12/Turner_CTS2.0_NSQF-4.pdf
