@@ -7,7 +7,7 @@ import { AdminShell } from "@/components/admin";
 import { Notice } from "@/components/ui";
 import { PATTERNS, SECTIONS, errorText, fetchAll, sectionLabel, when } from "@/lib/util";
 
-type Exam = { id: string; title: string; trade: string; year: string; subject: string; duration_minutes: number; marks_per_question: number; negative_marks: number; is_published: boolean; show_review: boolean; total_questions: number; proctor_camera: boolean; proctor_mic: boolean; max_warnings: number };
+type Exam = { id: string; title: string; trade: string; year: string; subject: string; duration_minutes: number; marks_per_question: number; negative_marks: number; is_published: boolean; show_review: boolean; total_questions: number; proctor_camera: boolean; proctor_mic: boolean; max_warnings: number; auto_submit: boolean };
 type Question = { id: string; question_text: string; section: string | null; year: number | null; module: string | null };
 type Code = { id: string; label: string | null; is_active: boolean; used_count: number; max_uses: number; expires_at: string | null };
 
@@ -60,8 +60,8 @@ function Manage() {
 
   async function saveDetails(e: React.FormEvent) {
     e.preventDefault(); if (!exam) return;
-    const { title, trade, year, subject, duration_minutes, marks_per_question, negative_marks, show_review, proctor_camera, proctor_mic, max_warnings } = exam;
-    const { error } = await createClient().from("exams").update({ title, trade, year, subject, duration_minutes, marks_per_question, negative_marks, show_review, proctor_camera, proctor_mic, max_warnings }).eq("id", id);
+    const { title, trade, year, subject, duration_minutes, marks_per_question, negative_marks, show_review, proctor_camera, proctor_mic, max_warnings, auto_submit } = exam;
+    const { error } = await createClient().from("exams").update({ title, trade, year, subject, duration_minutes, marks_per_question, negative_marks, show_review, proctor_camera, proctor_mic, max_warnings, auto_submit }).eq("id", id);
     if (error) say(errorText(error), true); else say("Details saved.");
   }
 
@@ -147,7 +147,9 @@ function Manage() {
       <h3>Exam monitoring (anti-cheating)</h3>
       <label className="check"><input type="checkbox" checked={exam.proctor_camera} onChange={e => set("proctor_camera", e.target.checked)} /> Camera: face missing, second person, excess movement, covered camera</label>
       <label className="check"><input type="checkbox" checked={exam.proctor_mic} onChange={e => set("proctor_mic", e.target.checked)} /> Microphone: talking or loud sound</label>
-      <label>End the exam at warning number</label><input className="field" type="number" min={1} max={20} required value={exam.max_warnings} onChange={e => set("max_warnings", e.target.value === "" ? "" : Number(e.target.value))} />
+      <label className="check"><input type="checkbox" checked={exam.auto_submit} onChange={e => set("auto_submit", e.target.checked)} /> End the exam automatically after too many warnings (poor light or a weak phone can then end it unfairly)</label>
+      {exam.auto_submit ? <><label>End the exam at warning number</label><input className="field" type="number" min={1} max={20} required value={exam.max_warnings} onChange={e => set("max_warnings", e.target.value === "" ? "" : Number(e.target.value))} /></>
+        : <p className="muted"><small>Off (recommended): the student continues, and you see every warning in Results.</small></p>}
       <p className="muted"><small>Switching tabs and leaving full screen also count when either option is on. In a noisy lab, turn the microphone off.</small></p>
       <button className="btn">Save details</button>
     </form></section>

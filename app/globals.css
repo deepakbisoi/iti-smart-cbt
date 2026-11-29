@@ -47,3 +47,4 @@ textarea.field{min-height:80px;resize:vertical;font:inherit}
 @media print{.cbt{display:none!important}}
 .modules{border:1px solid #dbe4f0;border-radius:10px;margin:0 0 14px;padding:6px 12px}.pick input,.check input{flex-shrink:0}
 .overlay table{font-size:13px}.overlay td,.overlay th{padding:7px 5px}
+.warnbar{position:fixed;top:8px;left:8px;right:8px;max-width:640px;margin:0 auto;z-index:30;display:flex;gap:12px;align-items:center;justify-content:space-between;background:#fffaeb;color:#7a2e0e;border:2px solid #f79009;border-radius:10px;padding:10px 12px;box-shadow:0 6px 20px #0004;font-size:14px}

@@ -66,7 +66,7 @@ export class Monitor {
   }
 
   /** Start counting warnings (a few seconds after the exam opens). */
-  arm(delay = 6000) {
+  arm(delay = 10000) {
     this.timers.push(setTimeout(() => { this.armed = true; this.since = {}; this.loud = []; this.jumps = []; this.home = this.previous; }, delay));
   }
 
@@ -82,7 +82,7 @@ export class Monitor {
   private warn(kind: ViolationKind) {
     const now = Date.now();
     // one incident must not use up several warnings
-    if (!this.armed || now - this.lastAny < 8000 || now - (this.lastWarn[kind] || 0) < 15000) return;
+    if (!this.armed || now - this.lastAny < 20000 || now - (this.lastWarn[kind] || 0) < 60000) return;
     this.lastWarn[kind] = now; this.lastAny = now;
     this.opts.onViolation(kind);
   }
@@ -106,16 +106,16 @@ export class Monitor {
           pen.drawImage(this.video, 0, 0, 32, 24);
           const px = pen.getImageData(0, 0, 32, 24).data;
           let sum = 0; for (let i = 0; i < px.length; i += 4) sum += px[i] + px[i + 1] + px[i + 2];
-          dark = sum / (32 * 24 * 3) < 18;
+          dark = sum / (32 * 24 * 3) < 12;
         }
         this.status.camera = !dark;
-        this.held("camera_off", dark && !document.hidden, 4000);
+        this.held("camera_off", dark && !document.hidden, 15000);
         if (!dark && this.video.readyState >= 2 && !document.hidden) {
           const found = await this.faceapi.detectAllFaces(this.video, new this.faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.45 }));
           if (this.stopped) return;
           this.status.faces = found.length;
-          this.held("no_face", found.length === 0, 5000);
-          this.held("multiple_faces", found.length > 1, 2500);
+          this.held("no_face", found.length === 0, 15000);
+          this.held("multiple_faces", found.length > 1, 5000);
           if (found.length === 1) {
             const w = this.video.videoWidth || 320;
             const b = found[0].box, at = { x: (b.x + b.width / 2) / w, y: (b.y + b.height / 2) / w };
@@ -124,8 +124,8 @@ export class Monitor {
             if (far(this.previous) > 0.12) this.jumps.push(now);
             this.jumps = this.jumps.filter(t => now - t < 12000);
             this.home ??= at;
-            this.held("movement", far(this.home) > 0.3, 6000);
-            if (this.jumps.length >= 4) { this.jumps = []; this.warn("movement"); }
+            this.held("movement", far(this.home) > 0.3, 10000);
+            if (this.jumps.length >= 6) { this.jumps = []; this.warn("movement"); }
             this.previous = at;
           }
         } else { this.status.faces = null; delete this.since.no_face; delete this.since.multiple_faces; }

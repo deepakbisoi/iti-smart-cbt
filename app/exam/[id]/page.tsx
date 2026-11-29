@@ -8,7 +8,7 @@ import { DeviceCheck, Preview } from "@/components/cbt/DeviceCheck";
 import { Monitor, VIOLATION_TEXT, alarm, unlockSound, type Status, type ViolationKind } from "@/lib/proctor";
 import { errorText } from "@/lib/util";
 
-type Exam = { title: string; duration_minutes: number; total_questions: number; marks_per_question: number; negative_marks: number; kind: string; proctor_camera: boolean; proctor_mic: boolean; max_warnings: number };
+type Exam = { title: string; duration_minutes: number; total_questions: number; marks_per_question: number; negative_marks: number; kind: string; proctor_camera: boolean; proctor_mic: boolean; max_warnings: number; auto_submit: boolean };
 type Start = { attempt_id: string; ends_at: string; server_now: string; answers: Answers | null; finished: boolean };
 
 const backupKey = (a: string) => `cbt-answers-${a}`;
@@ -64,7 +64,7 @@ export default function ExamPage() {
       try {
         const s = createClient();
         const [ex, at] = await Promise.all([
-          s.from("exams").select("title,duration_minutes,total_questions,marks_per_question,negative_marks,kind,proctor_camera,proctor_mic,max_warnings").eq("id", id).maybeSingle(),
+          s.from("exams").select("title,duration_minutes,total_questions,marks_per_question,negative_marks,kind,proctor_camera,proctor_mic,max_warnings,auto_submit").eq("id", id).maybeSingle(),
           s.from("attempts").select("id,status,warnings").eq("exam_id", id).eq("student_id", profile.id),
         ]);
         if (ex.error) throw ex.error; if (at.error) throw at.error;
@@ -164,12 +164,12 @@ export default function ExamPage() {
   onViolation.current = (kind: ViolationKind) => {
     warnChain.current = warnChain.current.then(async () => {
       if (!attemptRef.current || finished.current || submitting.current || !exam) return;
-      let count = warnCount.current + 1, end = count >= exam.max_warnings, recorded = false;
+      let count = warnCount.current + 1, end = exam.auto_submit && count >= exam.max_warnings, recorded = false;
       try {
         const call = createClient().rpc("log_violation", { p_attempt_id: attemptRef.current, p_kind: kind, p_answers: answersRef.current });
         const { data, error } = await Promise.race([call, new Promise<never>((_, no) => setTimeout(() => no(new Error("timeout")), 8000))]);
         if (error) throw error;
-        count = Math.max(count, data.warnings); end = data.terminated || count >= exam.max_warnings; recorded = data.terminated;
+        count = Math.max(count, data.warnings); end = data.terminated || (exam.auto_submit && count >= exam.max_warnings); recorded = data.terminated;
       } catch { /* offline: count on this device */ }
       warnCount.current = count; setWarnings(count);
       try { localStorage.setItem(`cbt-warnings-${attemptRef.current}`, String(count)); } catch { /* storage blocked */ }
@@ -177,9 +177,15 @@ export default function ExamPage() {
         setTerminated(kind); setWarning(null); alarm(6);
         if (recorded) done();
         else { await submit(); }
-      } else { setWarning(kind); alarm(1.5); }
+      } else { setWarning(kind); alarm(exam.auto_submit ? 1.5 : 0.6); }
     });
   };
+
+  // when warnings cannot end the exam, the message goes away by itself
+  useEffect(() => {
+    if (!warning || exam?.auto_submit) return;
+    const t = setTimeout(() => setWarning(null), 10000); return () => clearTimeout(t);
+  }, [warning, warnings, exam?.auto_submit]);
 
   useEffect(() => {
     if (!attempt || !monitored) return;
@@ -222,12 +228,13 @@ export default function ExamPage() {
     <ExamScreen attempt={attempt} questions={questions} answers={answers} marks={exam?.marks_per_question ?? 1} negative={exam?.negative_marks ?? 0}
       candidate={profile?.full_name || ""} candidateId={profile?.student_code || ""} clock={clock} urgent={remaining !== null && remaining <= 300}
       locked={busy || timeUp} busy={busy} saveState={saved} error={error}
-      camera={monitored && exam!.proctor_camera ? <div className="cam"><Preview monitor={monitor} className="cam-video" /><small className={status?.faces === 1 ? "good" : "bad"}>{status?.faces === 1 ? "● Monitoring" : "● Check camera"}</small></div> : undefined}
-      warnings={monitored ? `Warnings: ${warnings} of ${exam!.max_warnings}` : undefined} onAnswer={update} onSubmit={submit} />
+      camera={monitored && exam!.proctor_camera ? <div className="cam"><Preview monitor={monitor} className="cam-video" /><small className={status?.faces === 1 ? "good" : "bad"}>{status?.faces === 1 ? "● Monitoring" : status && !status.camera ? "● Too dark" : "● Check camera"}</small></div> : undefined}
+      warnings={monitored ? `Warnings: ${warnings}${exam!.auto_submit ? ` of ${exam!.max_warnings}` : ""}` : undefined} onAnswer={update} onSubmit={submit} />
     {timeUp && <div className="overlay"><div className="card narrow"><h2>Time is over</h2><p>Submitting your answers...</p><Notice error={error} /><button className="btn" disabled={busy} onClick={submit}>Submit now</button></div></div>}
-    {warning && !timeUp && <div className="overlay alert"><div className="card narrow" role="alertdialog"><h2>⚠ Warning {warnings} of {exam?.max_warnings}</h2><p><b>{VIOLATION_TEXT[warning]}</b></p><p>At warning {exam?.max_warnings} your examination ends automatically.</p>
+    {warning && !timeUp && !exam?.auto_submit && <div className="warnbar" role="alert"><span>⚠ <b>{VIOLATION_TEXT[warning]}</b><br />Your instructor can see this warning. Your exam continues.</span><button className="btn secondary" onClick={() => setWarning(null)}>OK</button></div>}
+    {warning && !timeUp && exam?.auto_submit && <div className="overlay alert"><div className="card narrow" role="alertdialog"><h2>⚠ Warning {warnings} of {exam?.max_warnings}</h2><p><b>{VIOLATION_TEXT[warning]}</b></p><p>At warning {exam?.max_warnings} your examination ends automatically.</p>
       <button className="btn full" onClick={() => { setWarning(null); if (needFull) document.documentElement.requestFullscreen?.().catch(() => {}); }}>I understand, continue</button></div></div>}
-    {needFull && !warning && !timeUp && <div className="overlay"><div className="card narrow"><h2>Full screen is required</h2><button className="btn full" onClick={() => document.documentElement.requestFullscreen().then(() => setNeedFull(false)).catch(() => setNeedFull(false))}>Return to full screen</button></div></div>}
+    {needFull && !(warning && exam?.auto_submit) && !timeUp && <div className="overlay"><div className="card narrow"><h2>Full screen is required</h2><button className="btn full" onClick={() => document.documentElement.requestFullscreen().then(() => setNeedFull(false)).catch(() => setNeedFull(false))}>Return to full screen</button></div></div>}
   </>;
 
   const ready = !monitored || (!!monitor && (!exam!.proctor_camera || status?.faces === 1) && (!exam!.proctor_mic || !!status?.mic));
@@ -247,8 +254,9 @@ export default function ExamPage() {
             <li>Use <b>Mark for Review &amp; Next</b> to return to a question. A marked answer is still counted.</li>
             <li>The palette shows: <i className="dot done">1</i> answered, <i className="dot skip">2</i> not answered, <i className="dot new">3</i> not visited, <i className="dot review">4</i> marked, <i className="dot both">5</i> answered and marked.</li>
             {monitored && <>
-              <li><b>This examination is monitored.</b> Leaving the screen or full screen{exam.proctor_camera ? ", moving away, excess movement, another person, covering the camera" : ""}{exam.proctor_mic ? ", talking" : ""} gives a warning with an alarm.</li>
-              <li>At <b>warning {exam.max_warnings}</b> the examination ends automatically.</li>
+              <li><b>This examination is monitored.</b> Leaving the screen or full screen{exam.proctor_camera ? ", moving away, excess movement, another person, covering the camera" : ""}{exam.proctor_mic ? ", talking" : ""} gives a warning with a sound.</li>
+              {exam.auto_submit ? <li>At <b>warning {exam.max_warnings}</b> the examination ends automatically.</li>
+                : <li><b>Warnings do not end your examination.</b> Each warning is saved and your instructor can see it.</li>}
               <li>Sound and video are checked on this device only. They are not recorded or uploaded. The type and time of each warning is saved for the instructor.</li>
               <li>Turn on Do Not Disturb so calls and notifications do not cause warnings.</li>
             </>}
