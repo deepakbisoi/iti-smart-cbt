@@ -9,11 +9,9 @@ type Student = { id: string; full_name: string; student_code: string | null; tra
 type NewStudent = { name: string; login: string; password: string; trade: string };
 
 async function api(body: object) {
-  const { data: { session } } = await createClient().auth.getSession();
-  const res = await fetch("/api/admin/students", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}` }, body: JSON.stringify(body) });
-  const json = await res.json().catch(() => ({ message: `Server error ${res.status}` }));
-  if (!res.ok) throw new Error(json.message || `Server error ${res.status}`);
-  return json as { created: number; failed: string[] };
+  const { data, error } = await createClient().rpc("admin_students", { p: body });
+  if (error) throw new Error(error.message);
+  return data as { created: number; failed: string[] };
 }
 
 function Students() {
