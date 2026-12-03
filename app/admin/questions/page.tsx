@@ -12,7 +12,7 @@ const blank = { id: "", question_text: "", options: { a: "", b: "", c: "", d: ""
 function Bank() {
   const [list, setList] = useState<Question[]>([]);
   const [form, setForm] = useState<typeof blank | null>(null);
-  const [section, setSection] = useState(""); const [module, setModule] = useState(""); const [state, setState] = useState(""); const [search, setSearch] = useState(""); const [shown, setShown] = useState(50);
+  const [yearF, setYearF] = useState(""); const [section, setSection] = useState(""); const [module, setModule] = useState(""); const [state, setState] = useState(""); const [search, setSearch] = useState(""); const [shown, setShown] = useState(50);
   const [error, setError] = useState(""); const [ok, setOk] = useState(""); const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -98,8 +98,8 @@ function Bank() {
     ["1", "W1 Calculation & Science (1st Year)", "Workshop Calculation & Science", "How many millimetres are there in 2.5 metres?", "25", "250", "2500", "25000", "c", "1 m = 1000 mm", ""],
   ]);
 
-  const modules = [...new Set([...MODULES.map(m => m.name), ...list.map(q => q.module).filter(Boolean) as string[]])];
-  const filtered = list.filter(q => (!section || (section === "-" ? !q.section : q.section === section)) && (!module || q.module === module) && (!state || q.approval_status === state) && q.question_text.toLowerCase().includes(search.toLowerCase()));
+  const modules = [...new Set([...MODULES.filter(m => !yearF || m.year === Number(yearF)).map(m => m.name), ...list.filter(q => !yearF || q.year === Number(yearF)).map(q => q.module).filter(Boolean) as string[]])];
+  const filtered = list.filter(q => (!yearF || q.year === Number(yearF)) && (!section || (section === "-" ? !q.section : q.section === section)) && (!module || q.module === module) && (!state || q.approval_status === state) && q.question_text.toLowerCase().includes(search.toLowerCase()));
   const drafts = filtered.filter(q => q.approval_status !== "approved");
 
   async function approveAll() {
@@ -135,6 +135,7 @@ function Bank() {
     </section>}
     <section className="card">
       <p>{SECTIONS.map(x => <span className="tag" key={x} style={{ marginRight: 6 }}>{x}: {list.filter(q => q.section === x && q.approval_status === "approved").length}</span>)}</p>
+      <select className="field" value={yearF} onChange={e => { setYearF(e.target.value); setModule(""); setShown(50); }}><option value="">All years</option><option value="1">1st year</option><option value="2">2nd year</option></select>
       <select className="field" value={section} onChange={e => { setSection(e.target.value); setShown(50); }}><option value="">All sections</option>{SECTIONS.map(x => <option key={x}>{x}</option>)}<option value="-">No section</option></select>
       <select className="field" value={module} onChange={e => { setModule(e.target.value); setShown(50); }}><option value="">All modules</option>{modules.map(x => <option key={x}>{x}</option>)}</select>
       <select className="field" value={state} onChange={e => { setState(e.target.value); setShown(50); }}><option value="">Any status</option><option value="draft">Waiting for approval (draft)</option><option value="approved">Approved</option></select>

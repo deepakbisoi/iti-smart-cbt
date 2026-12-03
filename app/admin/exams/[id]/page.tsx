@@ -32,6 +32,7 @@ function Manage() {
   const [codes, setCodes] = useState<Code[]>([]);
   const [section, setSection] = useState(SECTIONS[0]);
   const [pattern, setPattern] = useState(PATTERNS[0].id);
+  const [byYear, setByYear] = useState(1); const [yearCount, setYearCount] = useState(50);
   const [chosen, setChosen] = useState<Record<string, number>>({});
   const [code, setCode] = useState(""); const [uses, setUses] = useState(60); const [hours, setHours] = useState(24);
   const [newCode, setNewCode] = useState("");
@@ -87,6 +88,13 @@ function Manage() {
     const ids = Object.entries(chosen).flatMap(([m, n]) => shuffle(bank.filter(q => q.module === m)).slice(0, n).map(q => q.id));
     if (!ids.length) { say("Enter how many questions you want from at least one module.", true); return; }
     setPicked(ids); setChanged(true); say(`Picked ${ids.length} questions from modules. Now tap “Save questions”.`);
+  }
+
+  function buildYear() {
+    const pool = bank.filter(q => q.year === byYear);
+    if (!pool.length) { say(`No approved ${byYear === 1 ? "1st" : "2nd"} year questions yet.`, true); return; }
+    const ids = shuffle(pool).slice(0, Math.max(1, yearCount)).map(q => q.id);
+    setPicked(ids); setChanged(true); say(`Picked ${ids.length} questions from the whole ${byYear === 1 ? "1st" : "2nd"} year. Now tap “Save questions”.`);
   }
 
   async function saveQuestions() {
@@ -159,10 +167,16 @@ function Manage() {
       <p>{SECTIONS.map(x => <span className="tag" key={x} style={{ marginRight: 6 }}>{x}: {picked.filter(p => bank.find(q => q.id === p)?.section === x).length}</span>)}</p>
       <label>Paper pattern</label><select className="field" value={pattern} onChange={e => setPattern(e.target.value)}>{PATTERNS.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
       <button className="btn secondary" disabled={attempts > 0} onClick={buildPattern}>Build paper</button>
-      <details className="gap-top"><summary><b>Or build module-wise</b></summary>
-        {[...new Set(bank.map(q => q.module).filter(Boolean) as string[])].sort().map(m => { const n = bank.filter(q => q.module === m).length; return <div key={m}><label>{m} <small className="muted">({n} available)</small></label>
+      <details className="gap-top" open><summary><b>Or build by year and module</b></summary>
+        <label>Year</label><select className="field" value={byYear} onChange={e => { setByYear(Number(e.target.value)); setChosen({}); }}><option value={1}>1st year</option><option value={2}>2nd year</option></select>
+        <div className="card"><b>Whole {byYear === 1 ? "1st" : "2nd"} year (all modules together)</b>
+          <p className="muted">{bank.filter(q => q.year === byYear).length} approved questions available. Questions are picked at random from every module.</p>
+          <label>Number of questions</label><input className="field" type="number" min={1} value={yearCount} onChange={e => setYearCount(Number(e.target.value))} />
+          <button className="btn secondary" disabled={attempts > 0} onClick={buildYear}>Pick from whole year</button></div>
+        <p className="gap-top"><b>Or choose how many from each module:</b></p>
+        {[...new Set(bank.filter(q => q.year === byYear).map(q => q.module).filter(Boolean) as string[])].sort().map(m => { const n = bank.filter(q => q.module === m && q.year === byYear).length; return <div key={m}><label>{m} <small className="muted">({n} available)</small></label>
           <input className="field" type="number" min={0} max={n} placeholder="0" value={chosen[m] || ""} onChange={e => setChosen({ ...chosen, [m]: Math.min(n, Math.max(0, Number(e.target.value))) })} /></div>; })}
-        {!bank.some(q => q.module) && <p className="muted">No approved module questions yet.</p>}
+        {!bank.some(q => q.module && q.year === byYear) && <p className="muted">No approved module questions for this year yet.</p>}
         <button className="btn secondary" disabled={attempts > 0} onClick={buildModules}>Pick from modules</button>
       </details>
       <div className="actions gap-top"><button className="btn" disabled={attempts > 0 || !changed} onClick={saveQuestions}>Save questions</button>
