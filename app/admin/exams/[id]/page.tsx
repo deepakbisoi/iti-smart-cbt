@@ -7,7 +7,7 @@ import { AdminShell } from "@/components/admin";
 import { Notice } from "@/components/ui";
 import { PATTERNS, SECTIONS, errorText, fetchAll, sectionLabel, when } from "@/lib/util";
 
-type Exam = { id: string; title: string; trade: string; year: string; subject: string; duration_minutes: number; marks_per_question: number; negative_marks: number; is_published: boolean; show_review: boolean; total_questions: number; proctor_camera: boolean; proctor_mic: boolean; max_warnings: number; auto_submit: boolean };
+type Exam = { id: string; title: string; trade: string; year: string; subject: string; duration_minutes: number; marks_per_question: number; negative_marks: number; is_published: boolean; show_review: boolean; total_questions: number; proctor_camera: boolean; proctor_mic: boolean; max_warnings: number; auto_submit: boolean; pool?: { modules: string[]; count: number } | null };
 type Question = { id: string; question_text: string; section: string | null; year: number | null; module: string | null };
 type Code = { id: string; label: string | null; is_active: boolean; used_count: number; max_uses: number; expires_at: string | null };
 
@@ -32,7 +32,7 @@ function Manage() {
   const [codes, setCodes] = useState<Code[]>([]);
   const [section, setSection] = useState(SECTIONS[0]);
   const [pattern, setPattern] = useState(PATTERNS[0].id);
-  const [byYear, setByYear] = useState(1); const [yearCount, setYearCount] = useState(50);
+  const [bySubject, setBySubject] = useState(SECTIONS[0]); const [poolMods, setPoolMods] = useState<string[]>([]); const [poolCount, setPoolCount] = useState(50); const [byYear, setByYear] = useState(1); const [yearCount, setYearCount] = useState(50);
   const [chosen, setChosen] = useState<Record<string, number>>({});
   const [code, setCode] = useState(""); const [uses, setUses] = useState(60); const [hours, setHours] = useState(24);
   const [newCode, setNewCode] = useState("");
@@ -91,10 +91,18 @@ function Manage() {
   }
 
   function buildYear() {
-    const pool = bank.filter(q => q.year === byYear);
+    const pool = bank.filter(q => q.year === byYear && q.section === bySubject);
     if (!pool.length) { say(`No approved ${byYear === 1 ? "1st" : "2nd"} year questions yet.`, true); return; }
     const ids = shuffle(pool).slice(0, Math.max(1, yearCount)).map(q => q.id);
-    setPicked(ids); setChanged(true); say(`Picked ${ids.length} questions from the whole ${byYear === 1 ? "1st" : "2nd"} year. Now tap “Save questions”.`);
+    setPicked(ids); setChanged(true); say(`Picked ${ids.length} questions from the whole ${byYear === 1 ? "1st" : "2nd"} year ${sectionLabel(bySubject)}. Now tap “Save questions”.`);
+  }
+
+  async function savePool() {
+    const { data, error } = await createClient().rpc("admin_set_exam_pool", { p_exam_id: id, p_modules: poolMods, p_count: poolCount });
+    if (error) { say(errorText(error), true); return; }
+    setPicked([]); setChanged(false);
+    setExam(x => x && { ...x, total_questions: data, pool: { modules: poolMods, count: poolCount } });
+    say(`Random mode is on. Every student gets a different set of ${data} questions.`);
   }
 
   async function saveQuestions() {
@@ -167,17 +175,25 @@ function Manage() {
       <p>{SECTIONS.map(x => <span className="tag" key={x} style={{ marginRight: 6 }}>{x}: {picked.filter(p => bank.find(q => q.id === p)?.section === x).length}</span>)}</p>
       <label>Paper pattern</label><select className="field" value={pattern} onChange={e => setPattern(e.target.value)}>{PATTERNS.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
       <button className="btn secondary" disabled={attempts > 0} onClick={buildPattern}>Build paper</button>
-      <details className="gap-top" open><summary><b>Or build by year and module</b></summary>
-        <label>Year</label><select className="field" value={byYear} onChange={e => { setByYear(Number(e.target.value)); setChosen({}); }}><option value={1}>1st year</option><option value={2}>2nd year</option></select>
-        <div className="card"><b>Whole {byYear === 1 ? "1st" : "2nd"} year (all modules together)</b>
-          <p className="muted">{bank.filter(q => q.year === byYear).length} approved questions available. Questions are picked at random from every module.</p>
+      <details className="gap-top" open><summary><b>Or build by year, subject and module</b></summary>
+        <label>Year</label><select className="field" value={byYear} onChange={e => { setByYear(Number(e.target.value)); setChosen({}); setPoolMods([]); }}><option value={1}>1st year</option><option value={2}>2nd year</option></select>
+        <label>Subject</label><select className="field" value={bySubject} onChange={e => { setBySubject(e.target.value); setChosen({}); setPoolMods([]); }}>{SECTIONS.map(x => <option key={x} value={x}>{sectionLabel(x)}</option>)}</select>
+        {(() => { const here = bank.filter(q => q.year === byYear && q.section === bySubject); const names = [...new Set(here.map(q => q.module).filter(Boolean) as string[])].sort();
+          return <>
+        <div className="card"><b>Random for every student</b>
+          <p className="muted">You do not pick questions. Each student gets a different random set from the modules you tick, so you never need to regenerate.</p>
+          {exam.pool && <p><b>Random mode is ON: {exam.pool.count} questions from {exam.pool.modules.length} module(s).</b></p>}
+          <label className="check"><input type="checkbox" checked={!!names.length && names.every(m => poolMods.includes(m))} onChange={e => setPoolMods(e.target.checked ? [...new Set([...poolMods, ...names])] : poolMods.filter(m => !names.includes(m)))} /> <b>All {sectionLabel(bySubject)} modules ({here.length} questions)</b></label>
+          {names.map(m => <label className="check" key={m}><input type="checkbox" checked={poolMods.includes(m)} onChange={e => setPoolMods(e.target.checked ? [...poolMods, m] : poolMods.filter(x => x !== m))} /> {m} <small className="muted">({here.filter(q => q.module === m).length})</small></label>)}
+          <label>Questions per student</label><input className="field" type="number" min={1} max={300} value={poolCount} onChange={e => setPoolCount(Number(e.target.value))} />
+          <button className="btn" disabled={attempts > 0 || !poolMods.length} onClick={savePool}>Use random mode for this exam</button></div>
+        <div className="card gap-top"><b>Or one fixed set for everyone</b>
+          <p className="muted">{here.length} approved questions available. Picked at random once; then tap “Save questions”.</p>
           <label>Number of questions</label><input className="field" type="number" min={1} value={yearCount} onChange={e => setYearCount(Number(e.target.value))} />
-          <button className="btn secondary" disabled={attempts > 0} onClick={buildYear}>Pick from whole year</button></div>
-        <p className="gap-top"><b>Or choose how many from each module:</b></p>
-        {[...new Set(bank.filter(q => q.year === byYear).map(q => q.module).filter(Boolean) as string[])].sort().map(m => { const n = bank.filter(q => q.module === m && q.year === byYear).length; return <div key={m}><label>{m} <small className="muted">({n} available)</small></label>
-          <input className="field" type="number" min={0} max={n} placeholder="0" value={chosen[m] || ""} onChange={e => setChosen({ ...chosen, [m]: Math.min(n, Math.max(0, Number(e.target.value))) })} /></div>; })}
-        {!bank.some(q => q.module && q.year === byYear) && <p className="muted">No approved module questions for this year yet.</p>}
-        <button className="btn secondary" disabled={attempts > 0} onClick={buildModules}>Pick from modules</button>
+          <button className="btn secondary" disabled={attempts > 0} onClick={buildYear}>Pick from whole subject</button>
+          {names.map(m => { const n = here.filter(q => q.module === m).length; return <div key={m}><label>{m} <small className="muted">({n} available)</small></label>
+            <input className="field" type="number" min={0} max={n} placeholder="0" value={chosen[m] || ""} onChange={e => setChosen({ ...chosen, [m]: Math.min(n, Math.max(0, Number(e.target.value))) })} /></div>; })}
+          <button className="btn secondary" disabled={attempts > 0} onClick={buildModules}>Pick from modules</button></div></>; })()}
       </details>
       <div className="actions gap-top"><button className="btn" disabled={attempts > 0 || !changed} onClick={saveQuestions}>Save questions</button>
         <button className="link" disabled={attempts > 0 || !picked.length} onClick={() => { setPicked([]); setChanged(true); }}>Clear all</button></div>
