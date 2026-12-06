@@ -92,6 +92,24 @@ function Bank() {
     finally { setBusy(false); }
   }
 
+  async function importOdia(file?: File) {
+    if (!file) return;
+    setBusy(true); setError(""); setOk("");
+    try {
+      const rows = parseCsv(await file.text());
+      if (!rows.length) throw new Error("The file has no rows.");
+      const payload = rows.map(r => ({ question: r.question, section: r.section || null, question_or: r.question_or || "", explanation_or: r.explanation_or || "",
+        options_or: Object.fromEntries(OPTION_KEYS.filter(k => r[k + "_or"]).map(k => [k, r[k + "_or"]])) }));
+      let done = 0;
+      for (let i = 0; i < payload.length; i += 200) {
+        const { data, error } = await createClient().rpc("admin_set_odia", { p_rows: payload.slice(i, i + 200) });
+        if (error) throw error; done += Number(data) || 0;
+      }
+      setOk(`Odia added to ${done} question(s).`); load();
+    } catch (e) { setError(errorText(e)); }
+    finally { setBusy(false); }
+  }
+
   const sample = () => downloadCsv("questions-sample.csv", [
     ["year", "module", "section", "question", "a", "b", "c", "d", "answer", "explanation", "image_url"],
     ["1", "T01 Safety, Fitting & Marking", "Theory", "Which tool is used to mark lines on a metal surface?", "Scriber", "Chisel", "File", "Hammer", "a", "A scriber scratches fine lines.", ""],
@@ -131,6 +149,7 @@ function Bank() {
     </form></section> : <section className="card">
       <div className="actions"><button className="btn" onClick={() => open()}>+ Add question</button>
         <label className="btn secondary">{busy ? "Importing..." : "Import CSV"}<input type="file" accept=".csv,text/csv" hidden disabled={busy} onChange={e => { importCsv(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        <label className="btn secondary">{busy ? "Working..." : "Add Odia (CSV)"}<input type="file" accept=".csv,text/csv" hidden disabled={busy} onChange={e => { importOdia(e.target.files?.[0]); e.target.value = ""; }} /></label>
         <button className="link" onClick={sample}>Download sample CSV</button></div>
     </section>}
     <section className="card">

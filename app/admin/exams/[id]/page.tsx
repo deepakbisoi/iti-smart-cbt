@@ -97,6 +97,18 @@ function Manage() {
     setPicked(ids); setChanged(true); say(`Picked ${ids.length} questions from the whole ${byYear === 1 ? "1st" : "2nd"} year ${sectionLabel(bySubject)}. Now tap “Save questions”.`);
   }
 
+  async function saveFixedRandom() {
+    const pool = bank.filter(q => q.year === byYear && q.section === bySubject && !!q.module && poolMods.includes(q.module));
+    if (!pool.length) { say("Tick at least one module that has questions.", true); return; }
+    const ids = shuffle(pool).slice(0, Math.max(1, poolCount)).map(q => q.id);
+    const rank = (qid: string) => { const i = SECTIONS.indexOf(bank.find(q => q.id === qid)?.section || ""); return i < 0 ? 99 : i; };
+    ids.sort((a, b) => rank(a) - rank(b));
+    const { data, error } = await createClient().rpc("admin_set_exam_questions", { p_exam_id: id, p_question_ids: ids });
+    if (error) { say(errorText(error), true); return; }
+    setPicked(ids); setChanged(false); setExam(x => x && { ...x, total_questions: data, pool: null, is_published: x.is_published && data > 0 });
+    say(`Done. All students will see the same ${data} questions. Tap the button again to pick a different set.`);
+  }
+
   async function savePool() {
     const { data, error } = await createClient().rpc("admin_set_exam_pool", { p_exam_id: id, p_modules: poolMods, p_count: poolCount });
     if (error) { say(errorText(error), true); return; }
@@ -180,14 +192,16 @@ function Manage() {
         <label>Subject</label><select className="field" value={bySubject} onChange={e => { setBySubject(e.target.value); setChosen({}); setPoolMods([]); }}>{SECTIONS.map(x => <option key={x} value={x}>{sectionLabel(x)}</option>)}</select>
         {(() => { const here = bank.filter(q => q.year === byYear && q.section === bySubject); const names = [...new Set(here.map(q => q.module).filter(Boolean) as string[])].sort();
           return <>
-        <div className="card"><b>Random for every student</b>
-          <p className="muted">You do not pick questions. Each student gets a different random set from the modules you tick, so you never need to regenerate.</p>
-          {exam.pool && <p><b>Random mode is ON: {exam.pool.count} questions from {exam.pool.modules.length} module(s).</b></p>}
+        <div className="card"><b>Choose modules and how many questions</b>
+          {exam.pool && <p><b>Now: different random questions for every student ({exam.pool.count} each).</b></p>}
+          {!exam.pool && exam.total_questions > 0 && <p><b>Now: the same {exam.total_questions} questions for every student.</b></p>}
           <label className="check"><input type="checkbox" checked={!!names.length && names.every(m => poolMods.includes(m))} onChange={e => setPoolMods(e.target.checked ? [...new Set([...poolMods, ...names])] : poolMods.filter(m => !names.includes(m)))} /> <b>All {sectionLabel(bySubject)} modules ({here.length} questions)</b></label>
           {names.map(m => <label className="check" key={m}><input type="checkbox" checked={poolMods.includes(m)} onChange={e => setPoolMods(e.target.checked ? [...poolMods, m] : poolMods.filter(x => x !== m))} /> {m} <small className="muted">({here.filter(q => q.module === m).length})</small></label>)}
           <label>Questions per student</label><input className="field" type="number" min={1} max={300} value={poolCount} onChange={e => setPoolCount(Number(e.target.value))} />
-          <button className="btn" disabled={attempts > 0 || !poolMods.length} onClick={savePool}>Use random mode for this exam</button></div>
-        <div className="card gap-top"><b>Or one fixed set for everyone</b>
+          <button className="btn" disabled={attempts > 0 || !poolMods.length} onClick={saveFixedRandom}>Option 1: Same questions for every student (picked automatically)</button>
+          <button className="btn" disabled={attempts > 0 || !poolMods.length} onClick={savePool}>Option 2: Different random questions for every student</button>
+          <p className="muted">Option 1 picks the questions once, so everyone gets the same paper. Tap it again for a new set. Option 2 gives each student a different set, so you never need to pick again.</p></div>
+        <div className="card gap-top"><b>Advanced: choose how many from each module</b>
           <p className="muted">{here.length} approved questions available. Picked at random once; then tap “Save questions”.</p>
           <label>Number of questions</label><input className="field" type="number" min={1} value={yearCount} onChange={e => setYearCount(Number(e.target.value))} />
           <button className="btn secondary" disabled={attempts > 0} onClick={buildYear}>Pick from whole subject</button>

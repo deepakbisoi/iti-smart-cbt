@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Picture } from "@/components/ui";
 import { sectionLabel, SECTIONS } from "@/lib/util";
 
-export type Q = { id: string; question_text: string; options: Record<string, string>; sort_order: number; section: string | null; image_url: string | null };
+export type Q = { id: string; question_text: string; options: Record<string, string>; sort_order: number; section: string | null; image_url: string | null; question_or?: string | null; options_or?: Record<string, string> | null };
 export type Answers = Record<string, string>;
 type Flags = Record<string, boolean>;
 
@@ -46,6 +46,11 @@ export function ExamScreen(p: {
   const [summary, setSummary] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [stamp, setStamp] = useState("");
+  const hasOdia = ordered.some(x => !!x.question_or);
+  const [lang, setLangState] = useState<"both" | "en" | "or">("both");
+  useEffect(() => { try { const v = localStorage.getItem("cbt-lang"); if (v === "en" || v === "or" || v === "both") setLangState(v); } catch {} }, []);
+  const setLang = (v: "both" | "en" | "or") => { setLangState(v); try { localStorage.setItem("cbt-lang", v); } catch {} };
+  const showEn = !hasOdia || lang !== "or", showOr = hasOdia && lang !== "en";
 
   const q = ordered[index];
   const section = q?.section || "General";
@@ -98,14 +103,15 @@ export function ExamScreen(p: {
           <b>Question {index + 1} of {ordered.length}</b>
           <span>Marks: +{p.marks}{p.negative ? ` / −${p.negative}` : ""}</span>
           <span className={`save ${p.saveState}`}>{p.saveState === "saved" ? "✓ Saved" : p.saveState === "saving" ? "Saving..." : "⚠ Not saved yet, retrying"}</span>
+          {hasOdia && <span className="zoom" role="group" aria-label="Language">{([["both", "EN+ଓଡ଼ିଆ"], ["en", "EN"], ["or", "ଓଡ଼ିଆ"]] as const).map(([k, t]) => <button key={k} aria-pressed={lang === k} style={lang === k ? { fontWeight: 800, outline: "2px solid currentColor" } : undefined} onClick={() => setLang(k)}>{t}</button>)}</span>}
           <span className="zoom"><button aria-label="Smaller text" onClick={() => setSize(Math.max(14, size - 2))}>A−</button><button aria-label="Larger text" onClick={() => setSize(Math.min(28, size + 2))}>A+</button></span>
         </div>
         <div className={`cbt-q ${hidden ? "blurred" : ""}`} style={{ fontSize: size }}>
-          <p className="question" style={{ fontSize: size + 1 }}>{q.question_text}</p>
+          <p className="question" style={{ fontSize: size + 1 }}>{showEn && q.question_text}{showEn && showOr && q.question_or && <br />}{showOr && (q.question_or || (!showEn && q.question_text))}</p>
           <Picture src={q.image_url} />
           {options.map(([k, v], i) => <label className="option" key={k}>
             <input type="radio" name={q.id} checked={p.answers[q.id] === k} disabled={p.locked} onChange={() => p.onAnswer({ ...p.answers, [q.id]: k })} />
-            {" "}<b>{"ABCD"[i] || i + 1}.</b> <span>{v}</span></label>)}
+            {" "}<b>{"ABCD"[i] || i + 1}.</b> <span>{showEn && v}{showEn && showOr && q.options_or?.[k] && <br />}{showOr && (q.options_or?.[k] || (!showEn && v))}</span></label>)}
           <div className="watermark" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <span key={i}>{p.candidate} • {p.candidateId} • {stamp}</span>)}</div>
         </div>
         {hidden && <p className="muted">Question hidden while the screen is not active. Tap here to continue.</p>}

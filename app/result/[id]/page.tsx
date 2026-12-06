@@ -7,7 +7,7 @@ import { errorText, when } from "@/lib/util";
 import { VIOLATION_TEXT, type ViolationKind } from "@/lib/proctor";
 
 type Result = { score: number; total_questions: number; correct_count: number; wrong_count: number; unanswered_count: number; percentage: number; status: string; submitted_at: string; terminated_reason: string | null; exam_id: string; student_id: string };
-type Review = { sort_order: number; question_text: string; options: Record<string, string>; image_url: string | null; selected_option: string | null; correct_option: string; explanation: string | null };
+type Review = { sort_order: number; question_text: string; options: Record<string, string>; image_url: string | null; selected_option: string | null; correct_option: string; explanation: string | null; question_or?: string | null; options_or?: Record<string, string> | null; explanation_or?: string | null };
 
 export default function ResultPage() {
   const { id } = useParams<{ id: string }>();
@@ -57,14 +57,14 @@ export default function ResultPage() {
       </section>
       {review.length > 0 && <section><h2>Answer review</h2>{review.map((q, i) => (
         <article className="card" key={i}>
-          <p className="question">{i + 1}. {q.question_text}</p><Picture src={q.image_url} />
+          <p className="question">{i + 1}. {q.question_text}{q.question_or && <><br />{q.question_or}</>}</p><Picture src={q.image_url} />
           {Object.entries(q.options).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => (
             <div key={k} className={`option ${k === q.correct_option ? "right" : k === q.selected_option ? "wrong" : ""}`}>
-              <b>{k.toUpperCase()}.</b> {v}{k === q.correct_option ? "  ✓ Correct answer" : ""}{k === q.selected_option ? "  (your choice)" : ""}
+              <b>{k.toUpperCase()}.</b> {v}{q.options_or?.[k] && <> / {q.options_or[k]}</>}{k === q.correct_option ? "  ✓ Correct answer" : ""}{k === q.selected_option ? "  (your choice)" : ""}
             </div>
           ))}
           {!q.selected_option && <p className="muted">Not answered</p>}
-          {q.explanation && <p className="muted">💡 {q.explanation}</p>}
+          {q.explanation && <p className="muted">💡 {q.explanation}{q.explanation_or && <><br />{q.explanation_or}</>}</p>}
         </article>
       ))}</section>}
     </main>
