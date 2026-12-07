@@ -107,11 +107,11 @@ export function ExamScreen(p: {
           <span className="zoom"><button aria-label="Smaller text" onClick={() => setSize(Math.max(14, size - 2))}>A−</button><button aria-label="Larger text" onClick={() => setSize(Math.min(28, size + 2))}>A+</button></span>
         </div>
         <div className={`cbt-q ${hidden ? "blurred" : ""}`} style={{ fontSize: size }}>
-          <p className="question" style={{ fontSize: size + 1 }}>{showEn && q.question_text}{showEn && showOr && q.question_or && <br />}{showOr && (q.question_or || (!showEn && q.question_text))}</p>
+          <p className="question" style={{ fontSize: size + 1 }}>{showEn && <span className="en">{q.question_text}</span>}{showOr && (q.question_or || !showEn) && <span className="odia">{q.question_or || q.question_text}</span>}</p>
           <Picture src={q.image_url} />
           {options.map(([k, v], i) => <label className="option" key={k}>
             <input type="radio" name={q.id} checked={p.answers[q.id] === k} disabled={p.locked} onChange={() => p.onAnswer({ ...p.answers, [q.id]: k })} />
-            {" "}<b>{"ABCD"[i] || i + 1}.</b> <span>{showEn && v}{showEn && showOr && q.options_or?.[k] && <br />}{showOr && (q.options_or?.[k] || (!showEn && v))}</span></label>)}
+            {" "}<b>{"ABCD"[i] || i + 1}.</b> <span>{showEn && <span className="en">{v}</span>}{showOr && (q.options_or?.[k] || !showEn) && <span className="odia">{q.options_or?.[k] || v}</span>}</span></label>)}
           <div className="watermark" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <span key={i}>{p.candidate} • {p.candidateId} • {stamp}</span>)}</div>
         </div>
         {hidden && <p className="muted">Question hidden while the screen is not active. Tap here to continue.</p>}

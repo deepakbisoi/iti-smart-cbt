@@ -57,10 +57,10 @@ export default function ResultPage() {
       </section>
       {review.length > 0 && <section><h2>Answer review</h2>{review.map((q, i) => (
         <article className="card" key={i}>
-          <p className="question">{i + 1}. {q.question_text}{q.question_or && <><br />{q.question_or}</>}</p><Picture src={q.image_url} />
+          <p className="question">{i + 1}. <span className="en">{q.question_text}</span>{q.question_or && <span className="odia">{q.question_or}</span>}</p><Picture src={q.image_url} />
           {Object.entries(q.options).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => (
             <div key={k} className={`option ${k === q.correct_option ? "right" : k === q.selected_option ? "wrong" : ""}`}>
-              <b>{k.toUpperCase()}.</b> {v}{q.options_or?.[k] && <> / {q.options_or[k]}</>}{k === q.correct_option ? "  ✓ Correct answer" : ""}{k === q.selected_option ? "  (your choice)" : ""}
+              <b>{k.toUpperCase()}.</b> <span className="en">{v}</span>{q.options_or?.[k] && <span className="odia">{q.options_or[k]}</span>}{k === q.correct_option ? "  ✓ Correct answer" : ""}{k === q.selected_option ? "  (your choice)" : ""}
             </div>
           ))}
           {!q.selected_option && <p className="muted">Not answered</p>}
