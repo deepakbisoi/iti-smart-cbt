@@ -35,12 +35,12 @@ export function Header({ title, admin, children }: { title?: string; admin?: boo
   const path = usePathname();
   async function logout() { await createClient().auth.signOut(); router.replace("/"); }
   const links = admin
-    ? [["/admin", "Home"], ["/admin/questions", "Questions"], ["/admin/exams", "Exams"], ["/admin/students", "Students"], ["/admin/results", "Results"], ["/account", "Account"]]
+    ? [["/admin", "Home"], ["/admin/questions", "Questions"], ["/admin/exams", "Exams"], ["/admin/students", "Students"], ["/admin/admins", "Admins"], ["/admin/results", "Results"], ["/account", "Account"]]
     : [];
   return (
     <div className="no-print">
       <header className="top">
-        <div className="brand">ITI SMART CBT{title ? ` • ${title}` : ""}</div>
+        <div className="brand">ITI Topper{title ? ` • ${title}` : ""}</div>
         {children ?? <button className="btn secondary" onClick={logout}>Logout</button>}
       </header>
       {admin && (

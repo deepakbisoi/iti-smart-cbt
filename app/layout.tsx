@@ -3,7 +3,7 @@ import "./globals.css";
 import { ServiceWorker } from "@/components/pwa";
 
 export const metadata: Metadata = {
-  title: "ITI SMART CBT | Turner",
+  title: "ITI Topper | CBT Mock Test",
   description: "ITI trade-wise computer based examination platform",
   icons: { icon: "/icon-192.png", apple: "/icon-192.png" },
 };

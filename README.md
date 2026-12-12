@@ -1,4 +1,4 @@
-# ITI SMART CBT — Turner
+# ITI Topper — Turner
 
 Website and installable phone app (PWA) for ITI computer based tests. Next.js + Supabase, hosted on Vercel.
 

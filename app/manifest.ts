@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "ITI SMART CBT", short_name: "ITI CBT", description: "ITI computer based test",
+    name: "ITI Topper", short_name: "ITI Topper", description: "ITI CBT mock tests and exams",
     start_url: "/", display: "standalone", background_color: "#f3f6fb", theme_color: "#092b66",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
