@@ -9,7 +9,14 @@ export default function Account() {
   const { profile, error: perr } = useProfile();
   const [p1, setP1] = useState(""); const [p2, setP2] = useState("");
   const [error, setError] = useState(""); const [ok, setOk] = useState("");
-  const router = useRouter();
+  const router = useRouter(); const [sure, setSure] = useState(false); const [busy, setBusy] = useState(false);
+  async function removeAccount() {
+    setBusy(true); setError("");
+    const s = createClient();
+    const { error } = await s.rpc("delete_my_account");
+    if (error) { setError(errorText(error)); setBusy(false); return; }
+    await s.auth.signOut(); router.push("/");
+  }
   async function save(e: React.FormEvent) {
     e.preventDefault(); setError(""); setOk("");
     if (p1 !== p2) { setError("The two passwords do not match."); return; }
@@ -25,5 +32,11 @@ export default function Account() {
       <button className="btn">Change password</button>{" "}
       <button type="button" className="btn secondary" onClick={() => router.push("/dashboard")}>Back</button>
     </form>
-  </section></main></>;
+  </section>
+  {profile?.role === "student" && <section className="card"><h2>Delete my account</h2>
+    <p className="muted">This removes your account, your results and your practice tests for good.</p>
+    {!sure ? <button type="button" className="btn danger" onClick={() => setSure(true)}>Delete my account</button>
+      : <div className="actions"><button type="button" className="btn danger" disabled={busy} onClick={removeAccount}>{busy ? "Deleting..." : "Yes, delete everything"}</button><button type="button" className="btn secondary" onClick={() => setSure(false)}>No, keep it</button></div>}
+  </section>}
+  </main></>;
 }

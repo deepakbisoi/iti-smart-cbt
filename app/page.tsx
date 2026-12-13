@@ -104,6 +104,7 @@ export default function Home() {
         <button className="btn full" disabled={busy}>{busy ? "Signing in..." : "Login"}</button>
       </form>
       </>}
+      <p className="muted" style={{ fontSize: 13 }}><a className="link" href="/privacy">Privacy Policy</a> &nbsp;•&nbsp; <a className="link" href="/delete-account">Delete account</a></p>
       <InstallButton />
     </section></main>
   </>;
