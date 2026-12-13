@@ -7,7 +7,7 @@ import { Notice } from "@/components/ui";
 import { errorText } from "@/lib/util";
 
 function Overview() {
-  const [n, setN] = useState<number[]>([]); const [error, setError] = useState("");
+  const [n, setN] = useState<number[]>([]); const [fresh, setFresh] = useState(0); const [error, setError] = useState("");
   useEffect(() => {
     (async () => {
       try {
@@ -22,12 +22,14 @@ function Overview() {
         ]);
         all.forEach(r => { if (r.error) throw r.error; });
         setN(all.map(r => r.count || 0));
+        const g = await s.rpc("admin_signups", { p: { action: "count" } }); setFresh(Number(g.data?.new || 0));
       } catch (e) { setError(errorText(e)); }
     })();
   }, []);
   const cards = [["Students", "/admin/students"], ["Questions", "/admin/questions"], ["Examinations", "/admin/exams"], ["Attempts", "/admin/results"]];
   return <>
     <h1>Admin Dashboard</h1><Notice error={error} />
+    {fresh > 0 && <Link className="card" href="/admin/students"><b>{fresh} new student{fresh > 1 ? "s" : ""} created an account.</b> Tap to see who.</Link>}
     <div className="grid">{cards.map(([label, href], i) => <Link className="card" href={href} key={label}><div className="muted">{label}</div><div className="stat">{n[i] ?? "…"}</div></Link>)}</div>
     <section className="card"><h2>How to hold a monthly test</h2><ol>
       <li><Link className="link" href="/admin/students">Add students</Link> (one by one or from a CSV file).</li>
