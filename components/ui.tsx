@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { errorText } from "@/lib/util";
 
-export type Profile = { id: string; full_name: string; role: string; trade: string | null; student_code: string | null };
+export type Profile = { id: string; full_name: string; role: string; trade: string | null; student_code: string | null; is_owner?: boolean };
 
 /** Loads the signed-in profile; sends people to the correct area. */
 export function useProfile(need?: "admin" | "student") {
@@ -18,7 +18,7 @@ export function useProfile(need?: "admin" | "student") {
         const s = createClient();
         const { data: { session } } = await s.auth.getSession();
         if (!session) { router.replace("/"); return; }
-        const { data, error } = await s.from("profiles").select("id,full_name,role,trade,student_code").eq("id", session.user.id).maybeSingle();
+        const { data, error } = await s.from("profiles").select("id,full_name,role,trade,student_code,is_owner").eq("id", session.user.id).maybeSingle();
         if (error) throw error;
         if (!data) { setError("Your profile is not set up. Contact the administrator."); return; }
         if (need === "admin" && data.role !== "admin") { router.replace("/dashboard"); return; }
@@ -34,8 +34,19 @@ export function Header({ title, admin, children }: { title?: string; admin?: boo
   const router = useRouter();
   const path = usePathname();
   async function logout() { await createClient().auth.signOut(); router.replace("/"); }
+  const [owner, setOwner] = useState(false);
+  useEffect(() => {
+    if (!admin) return;
+    (async () => {
+      try {
+        const s = createClient(); const { data: { session } } = await s.auth.getSession(); if (!session) return;
+        const { data } = await s.from("profiles").select("is_owner").eq("id", session.user.id).maybeSingle();
+        setOwner(!!data?.is_owner);
+      } catch { /* menu stays short */ }
+    })();
+  }, [admin]);
   const links = admin
-    ? [["/admin", "Home"], ["/admin/questions", "Questions"], ["/admin/exams", "Exams"], ["/admin/students", "Students"], ["/admin/admins", "Admins"], ["/admin/results", "Results"], ["/account", "Account"]]
+    ? [["/admin", "Home"], ...(owner ? [["/admin/questions", "Questions"], ["/admin/colleges", "Colleges"]] : []), ["/admin/exams", "Exams"], ["/admin/students", "Students"], ["/admin/admins", "Admins"], ["/admin/results", "Results"], ["/account", "Account"]]
     : [];
   return (
     <div className="no-print">
