@@ -33,8 +33,9 @@ export default function Dashboard() {
   const open = exams.filter(x => tried.get(x.id)?.status === "in_progress" || (x.kind === "official" && x.is_published && !tried.has(x.id)));
   const done = attempts.filter(a => a.status !== "in_progress");
   return <><Header /><main className="wrap">
-    <div className="row"><div><h1>Student Dashboard</h1><p>Welcome, <b>{profile?.full_name || "..."}</b> {profile?.student_code && <span className="tag">{profile.student_code}</span>}</p></div>
-      <div className="actions"><Link className="btn" href="/practice">📘 Practice tests</Link><Link className="btn secondary" href="/account">Change password</Link></div></div>
+    <section className="welcome"><div><h1>Hello, {profile?.full_name?.split(" ")[0] || "..."} 👋</h1><p>Ready to practise today? Every test makes you stronger.</p></div>
+      <div className="actions"><Link className="btn" href="/practice">📘 Practice tests</Link><Link className="btn secondary" href="/account">Change password</Link></div></section>
+    <div className="minis"><div><b>{done.length}</b><span>Tests taken</span></div><div><b>{done.length ? Math.round(done.reduce((t, a) => t + Number(a.percentage || 0), 0) / done.length) + "%" : "-"}</b><span>Average score</span></div><div><b>{done.length ? Math.round(Math.max(...done.map(a => Number(a.percentage || 0)))) + "%" : "-"}</b><span>Best score</span></div></div>
     <Notice error={perr || error} />
     <h2>Available examinations</h2>
     <div className="grid">{open.map(x => <article className="card" key={x.id}>
@@ -42,7 +43,7 @@ export default function Dashboard() {
       <p>{x.total_questions} questions • {x.duration_minutes} minutes</p>
       <Link className="btn" href={`/exam/${x.id}`}>{tried.has(x.id) ? "Resume exam" : "Open exam"}</Link>
     </article>)}</div>
-    {!loading && open.length === 0 && !perr && !error && <p className="muted">No examination is waiting for you.</p>}
+    {!loading && open.length === 0 && !perr && !error && <div className="empty">No examination is waiting for you.<br />Tap <b>Practice tests</b> above to start practising.</div>}
     {done.length > 0 && <section className="card"><h2>My results</h2><div className="scroll"><table><thead><tr><th>Exam</th><th>Score</th><th>%</th><th>Date</th><th></th></tr></thead>
       <tbody>{done.map(a => <tr key={a.id}><td>{exams.find(x => x.id === a.exam_id)?.title || "Exam"}</td><td>{a.score ?? "-"}</td><td>{a.percentage ?? "-"}</td><td>{when(a.submitted_at)}</td>
         <td><Link className="link" href={`/result/${a.id}`}>View</Link></td></tr>)}</tbody></table></div></section>}

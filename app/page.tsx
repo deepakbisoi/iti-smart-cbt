@@ -61,21 +61,21 @@ export default function Home() {
   return <>
     <header className="top"><div className="brand">ITI Topper</div><span>TURNER EDITION</span></header>
     <main className="wrap narrow"><section className="card">
-      <span className="tag">GOVT. ITI HINJILICUT</span><h1>Welcome to ITI Topper</h1>
-      <div className="actions" role="group" aria-label="Login as">
-        <button type="button" className={who === "student" ? "btn" : "btn secondary"} aria-pressed={who === "student"} onClick={() => { setWho("student"); setError(""); }}>Student</button>
-        <button type="button" className={who === "admin" ? "btn" : "btn secondary"} aria-pressed={who === "admin"} onClick={() => { setWho("admin"); setError(""); }}>Admin</button>
+      <div className="hero"><div className="logo" aria-hidden="true">🎯</div><h1>Welcome to ITI Topper</h1><p className="muted">Practice, mock tests and exams for ITI students</p></div>
+      <div className="seg" role="group" aria-label="Login as">
+        <button type="button" className="" aria-pressed={who === "student"} onClick={() => { setWho("student"); setError(""); }}>Student</button>
+        <button type="button" className="" aria-pressed={who === "admin"} onClick={() => { setWho("admin"); setError(""); }}>Admin</button>
       </div>
-      {who === "student" && <div className="actions" role="group" aria-label="Student options">
-        <button type="button" className={mode === "login" ? "btn" : "btn secondary"} onClick={() => { setMode("login"); setError(""); setInfo(""); }}>Log in</button>
-        <button type="button" className={mode === "signup" ? "btn" : "btn secondary"} onClick={() => { setMode("signup"); setError(""); setInfo(""); }}>Create account</button>
+      {who === "student" && <div className="seg" role="group" aria-label="Student options">
+        <button type="button" className={mode === "login" ? "on" : ""} aria-pressed={mode === "login"} onClick={() => { setMode("login"); setError(""); setInfo(""); }}>Log in</button>
+        <button type="button" className={mode === "signup" ? "on" : ""} aria-pressed={mode === "signup"} onClick={() => { setMode("signup"); setError(""); setInfo(""); }}>Create account</button>
       </div>}
       {who === "student" && mode === "signup" ? <form onSubmit={signup}>
         <p className="muted">Create your own account with your email or mobile number. You need the college code from your instructor.</p>
         <label htmlFor="sn">Full name</label><input id="sn" className="field" required autoComplete="name" value={su.name} onChange={e => setSu({ ...su, name: e.target.value })} />
-        <div className="actions" role="group" aria-label="Sign up with">
-          <button type="button" className={via === "email" ? "btn" : "btn secondary"} onClick={() => setVia("email")}>Use email</button>
-          <button type="button" className={via === "mobile" ? "btn" : "btn secondary"} onClick={() => setVia("mobile")}>Use mobile number</button>
+        <div className="seg" role="group" aria-label="Sign up with">
+          <button type="button" className={via === "email" ? "on" : ""} onClick={() => setVia("email")}>Use email</button>
+          <button type="button" className={via === "mobile" ? "on" : ""} onClick={() => setVia("mobile")}>Use mobile number</button>
         </div>
         {via === "email"
           ? <><label htmlFor="se">Email (Gmail, Yahoo or any)</label><input id="se" className="field" type="email" required autoCapitalize="none" autoComplete="email" value={su.email} onChange={e => setSu({ ...su, email: e.target.value })} />
