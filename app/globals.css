@@ -114,3 +114,15 @@ tbody tr{transition:background .15s}tbody tr:hover{background:#f7faff}
 .empty{text-align:center;padding:26px;border:2px dashed #c9d7f3;border-radius:16px;color:#5d6d8e;background:#fbfdff}
 @media(max-width:600px){.top{padding:12px 14px}.nav{top:58px}.welcome{padding:18px}.btn.full{width:100%}.actions .btn{flex:1 1 140px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* ===== Logo watermark and bigger text ===== */
+body{font-size:17px}
+body::after{content:"";position:fixed;inset:0;z-index:40;pointer-events:none;background:url(/logo.png) center/min(82vw,560px) no-repeat;opacity:.085;mix-blend-mode:multiply}
+body:has(.herologo)::after{display:none}
+@media print{body::after{display:none}}
+.herologo{display:block;width:min(260px,68vw);height:auto;margin:0 auto 4px;border-radius:26px;box-shadow:0 14px 34px #1e3fae2e}
+.brand::before{background:#fff url(/icon-192.png) center/cover;box-shadow:0 2px 8px #0003}
+.btn{font-size:16px}.nav a{font-size:15px}label{font-size:15px}.field{font-size:16px}
+.question{font-size:clamp(21px,5.2vw,26px);line-height:1.5}
+.option{font-size:clamp(17px,4.4vw,20px)}
+td,th{font-size:15px}.muted{font-size:15.5px}

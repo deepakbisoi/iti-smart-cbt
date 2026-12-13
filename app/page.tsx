@@ -63,7 +63,7 @@ export default function Home() {
   return <>
     <header className="top"><div className="brand">ITI Topper</div><span>TURNER EDITION</span></header>
     <main className="wrap narrow"><section className="card">
-      <div className="hero"><div className="logo" aria-hidden="true">🎯</div><h1>Welcome to ITI Topper</h1><p className="muted">Practice, mock tests and exams for ITI students</p></div>
+      <div className="hero"><img className="herologo" src="/logo.png" alt="ITI Topper" width={260} height={260} /><h1>Welcome to ITI Topper</h1><p className="muted">Practice, mock tests and exams for ITI students</p></div>
       <div className="seg" role="group" aria-label="Login as">
         <button type="button" className="" aria-pressed={who === "student"} onClick={() => { setWho("student"); setError(""); }}>Student</button>
         <button type="button" className="" aria-pressed={who === "admin"} onClick={() => { setWho("admin"); setError(""); }}>Admin</button>
