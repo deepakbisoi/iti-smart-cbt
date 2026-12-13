@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { AdminShell } from "@/components/admin";
 import { Notice } from "@/components/ui";
+import { useTrades } from "@/lib/trades";
 import { PATTERNS, SECTIONS, errorText, fetchAll, sectionLabel, when } from "@/lib/util";
 
 type Exam = { id: string; title: string; trade: string; year: string; subject: string; duration_minutes: number; marks_per_question: number; negative_marks: number; is_published: boolean; show_review: boolean; total_questions: number; proctor_camera: boolean; proctor_mic: boolean; max_warnings: number; auto_submit: boolean; pool?: { modules: string[]; count: number } | null };
@@ -25,7 +26,7 @@ function Manage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [exam, setExam] = useState<Exam | null>(null);
-  const [bank, setBank] = useState<Question[]>([]);
+  const [bank, setBank] = useState<Question[]>([]); const trades = useTrades(); const [origTrade, setOrigTrade] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [changed, setChanged] = useState(false);
   const [attempts, setAttempts] = useState(0);
@@ -50,8 +51,8 @@ function Manage() {
         const e = await s.from("exams").select("*").eq("id", id).single(); if (e.error) throw e.error;
         const m = await s.from("exam_questions").select("question_id,sort_order").eq("exam_id", id).order("sort_order"); if (m.error) throw m.error;
         const a = await s.from("attempts").select("id", { count: "exact", head: true }).eq("exam_id", id); if (a.error) throw a.error;
-        setBank(await fetchAll<Question>((x, y) => s.from("questions").select("id,question_text,section,year,module").eq("approval_status", "approved").order("created_at").order("id").range(x, y)));
-        setExam(e.data); setPicked((m.data || []).map(x => x.question_id)); setAttempts(a.count || 0);
+        setBank(await fetchAll<Question>((x, y) => s.from("questions").select("id,question_text,section,year,module").eq("trade", e.data.trade).eq("approval_status", "approved").order("created_at").order("id").range(x, y)));
+        setExam(e.data); setOrigTrade(e.data.trade); setPicked((m.data || []).map(x => x.question_id)); setAttempts(a.count || 0);
         await loadCodes();
       } catch (err) { setError(errorText(err)); }
     })();
@@ -62,8 +63,9 @@ function Manage() {
   async function saveDetails(e: React.FormEvent) {
     e.preventDefault(); if (!exam) return;
     const { title, trade, year, subject, duration_minutes, marks_per_question, negative_marks, show_review, proctor_camera, proctor_mic, max_warnings, auto_submit } = exam;
+    if (trade !== origTrade && picked.length) { say("Change the trade only before choosing questions. Clear the questions first, or make a new exam.", true); return; }
     const { error } = await createClient().from("exams").update({ title, trade, year, subject, duration_minutes, marks_per_question, negative_marks, show_review, proctor_camera, proctor_mic, max_warnings, auto_submit }).eq("id", id);
-    if (error) say(errorText(error), true); else say("Details saved.");
+    if (error) say(errorText(error), true); else if (trade !== origTrade) { say("Trade changed. Reloading..."); setTimeout(() => window.location.reload(), 600); } else say("Details saved.");
   }
 
   async function buildPattern() {
@@ -169,7 +171,7 @@ function Manage() {
     </div>
 
     <section className="card"><h2>1. Details</h2><form onSubmit={saveDetails}>
-      {text("Title", "title")}{text("Trade", "trade")}{text("Year", "year")}{text("Subject", "subject")}
+      {text("Title", "title")}<label>Trade</label><select className="field" value={exam.trade} onChange={e => set("trade", e.target.value)}>{[...new Set([exam.trade, ...trades.map(t => t.name)])].map(t => <option key={t}>{t}</option>)}</select>{text("Year", "year")}{text("Subject", "subject")}
       {num("Duration (minutes)", "duration_minutes", 1, 1)}{num("Marks per question", "marks_per_question", 0.25, 0.25)}{num("Negative marks per wrong answer", "negative_marks", 0, 0.01)}
       <label className="check"><input type="checkbox" checked={exam.show_review} onChange={e => set("show_review", e.target.checked)} /> Let students see correct answers after submitting (turn on after everyone has finished)</label>
       <h3>Exam monitoring (anti-cheating)</h3>

@@ -4,28 +4,30 @@ import { createClient } from "@/lib/supabase/client";
 import { AdminShell } from "@/components/admin";
 import { Notice, Picture } from "@/components/ui";
 import { MODULES } from "@/lib/modules";
+import { useTrades } from "@/lib/trades";
 import { OPTION_KEYS, SECTIONS, downloadCsv, errorText, fetchAll, parseCsv } from "@/lib/util";
 
-type Question = { id: string; question_text: string; options: Record<string, string>; correct_option: string; section: string | null; image_url: string | null; explanation: string | null; approval_status: string; year: number | null; module: string | null; practice_ok: boolean };
-const blank = { id: "", question_text: "", options: { a: "", b: "", c: "", d: "" } as Record<string, string>, correct_option: "a", section: SECTIONS[0], image_url: "", explanation: "", approval_status: "approved", year: 1, module: "", practice_ok: true };
+type Question = { id: string; question_text: string; options: Record<string, string>; correct_option: string; section: string | null; image_url: string | null; explanation: string | null; approval_status: string; trade: string; year: number | null; module: string | null; practice_ok: boolean };
+const blank = { id: "", trade: "Turner", question_text: "", options: { a: "", b: "", c: "", d: "" } as Record<string, string>, correct_option: "a", section: SECTIONS[0], image_url: "", explanation: "", approval_status: "approved", year: 1, module: "", practice_ok: true };
 
 function Bank() {
   const [list, setList] = useState<Question[]>([]);
   const [form, setForm] = useState<typeof blank | null>(null);
+  const trades = useTrades(); const [tradeF, setTradeF] = useState("Turner");
   const [yearF, setYearF] = useState(""); const [section, setSection] = useState(""); const [module, setModule] = useState(""); const [state, setState] = useState(""); const [search, setSearch] = useState(""); const [shown, setShown] = useState(50);
   const [error, setError] = useState(""); const [ok, setOk] = useState(""); const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const s = createClient();
-      setList(await fetchAll<Question>((a, b) => s.from("questions").select("id,question_text,options,correct_option,section,image_url,explanation,approval_status,year,module,practice_ok").order("created_at", { ascending: false }).order("id").range(a, b)));
+      setList(await fetchAll<Question>((a, b) => s.from("questions").select("id,question_text,options,correct_option,section,image_url,explanation,approval_status,trade,year,module,practice_ok").order("created_at", { ascending: false }).order("id").range(a, b)));
     } catch (e) { setError(errorText(e)); }
   }, []);
   useEffect(() => { load(); }, [load]);
 
   function open(q?: Question) {
     setError(""); setOk("");
-    setForm(q ? { ...blank, ...q, correct_option: q.correct_option.toLowerCase(), section: q.section || SECTIONS[0], image_url: q.image_url || "", explanation: q.explanation || "", year: q.year || 1, module: q.module || "", options: { ...blank.options, ...q.options } } : { ...blank, section: section || SECTIONS[0] });
+    setForm(q ? { ...blank, ...q, correct_option: q.correct_option.toLowerCase(), section: q.section || SECTIONS[0], image_url: q.image_url || "", explanation: q.explanation || "", year: q.year || 1, module: q.module || "", options: { ...blank.options, ...q.options } } : { ...blank, trade: tradeF, section: section || SECTIONS[0] });
     window.scrollTo({ top: 0 });
   }
 
@@ -51,7 +53,7 @@ function Bank() {
     if (Object.keys(options).length < 2) { setError("Enter at least two options."); return; }
     setBusy(true); setError("");
     const { id, ...rest } = form;
-    const row = { question_text: rest.question_text.trim(), options, correct_option: rest.correct_option, section: rest.section, image_url: rest.image_url.trim() || null, explanation: rest.explanation.trim() || null, approval_status: rest.approval_status, year: rest.year, module: rest.module.trim() || null, practice_ok: rest.practice_ok };
+    const row = { trade: rest.trade, question_text: rest.question_text.trim(), options, correct_option: rest.correct_option, section: rest.section, image_url: rest.image_url.trim() || null, explanation: rest.explanation.trim() || null, approval_status: rest.approval_status, year: rest.year, module: rest.module.trim() || null, practice_ok: rest.practice_ok };
     const s = createClient();
     const { error } = id ? await s.from("questions").update(row).eq("id", id) : await s.from("questions").insert(row);
     setBusy(false);
@@ -73,17 +75,19 @@ function Bank() {
     try {
       const rows = parseCsv(await file.text());
       if (!rows.length) throw new Error("The file has no questions. Use the sample file as the format.");
-      const have = new Set(list.map(q => q.question_text.trim().toLowerCase() + "|" + (q.section || "")));
+      const have = new Set(list.map(q => q.trade.toLowerCase() + "|" + q.question_text.trim().toLowerCase() + "|" + (q.section || "")));
       const problems: string[] = []; const add: object[] = [];
       rows.forEach((r, i) => {
         const sec = SECTIONS.find(x => x.toLowerCase() === (r.section || "").toLowerCase());
         const answer = (r.answer || "").toLowerCase();
         const options = Object.fromEntries(OPTION_KEYS.filter(k => r[k]).map(k => [k, r[k]]));
         if (!r.question || !sec || !options[answer] || Object.keys(options).length < 2) { problems.push(String(i + 2)); return; }
-        const key = r.question.toLowerCase() + "|" + sec;
+        const tr = trades.find(t => t.name.toLowerCase() === (r.trade || tradeF).toLowerCase());
+        if (!tr) { problems.push(String(i + 2)); return; }
+        const key = tr.name.toLowerCase() + "|" + r.question.toLowerCase() + "|" + sec;
         if (have.has(key)) return;
         have.add(key);
-        add.push({ year: r.year === "2" ? 2 : r.year === "1" ? 1 : null, module: r.module || null, question_text: r.question, section: sec, options, correct_option: answer, image_url: r.image_url || null, explanation: r.explanation || null, approval_status: "approved" });
+        add.push({ trade: tr.name, year: r.year === "2" ? 2 : r.year === "1" ? 1 : null, module: r.module || null, question_text: r.question, section: sec, options, correct_option: answer, image_url: r.image_url || null, explanation: r.explanation || null, approval_status: "approved" });
       });
       if (problems.length) throw new Error(`Nothing was imported. Please correct row(s): ${problems.slice(0, 20).join(", ")}`);
       if (add.length) { const { error } = await createClient().from("questions").insert(add); if (error) throw error; }
@@ -111,13 +115,13 @@ function Bank() {
   }
 
   const sample = () => downloadCsv("questions-sample.csv", [
-    ["year", "module", "section", "question", "a", "b", "c", "d", "answer", "explanation", "image_url"],
-    ["1", "T01 Safety, Fitting & Marking", "Theory", "Which tool is used to mark lines on a metal surface?", "Scriber", "Chisel", "File", "Hammer", "a", "A scriber scratches fine lines.", ""],
-    ["1", "W1 Calculation & Science (1st Year)", "Workshop Calculation & Science", "How many millimetres are there in 2.5 metres?", "25", "250", "2500", "25000", "c", "1 m = 1000 mm", ""],
+    ["trade", "year", "module", "section", "question", "a", "b", "c", "d", "answer", "explanation", "image_url"],
+    ["Turner", "1", "M1 Occupational Safety", "Theory", "Which tool is used to mark lines on a metal surface?", "Scriber", "Chisel", "File", "Hammer", "a", "A scriber scratches fine lines.", ""],
+    ["Turner", "1", "W1 Calculation & Science (1st Year)", "Workshop Calculation & Science", "How many millimetres are there in 2.5 metres?", "25", "250", "2500", "25000", "c", "1 m = 1000 mm", ""],
   ]);
 
-  const modules = [...new Set([...MODULES.filter(m => (!yearF || m.year === Number(yearF)) && (!section || m.section === section)).map(m => m.name), ...list.filter(q => (!yearF || q.year === Number(yearF)) && (!section || q.section === section)).map(q => q.module).filter(Boolean) as string[]])];
-  const filtered = list.filter(q => (!yearF || q.year === Number(yearF)) && (!section || (section === "-" ? !q.section : q.section === section)) && (!module || q.module === module) && (!state || q.approval_status === state) && q.question_text.toLowerCase().includes(search.toLowerCase()));
+  const modules = [...new Set([...(tradeF === "Turner" ? MODULES : []).filter(m => (!yearF || m.year === Number(yearF)) && (!section || m.section === section)).map(m => m.name), ...list.filter(q => q.trade === tradeF && (!yearF || q.year === Number(yearF)) && (!section || q.section === section)).map(q => q.module).filter(Boolean) as string[]])];
+  const filtered = list.filter(q => q.trade === tradeF && (!yearF || q.year === Number(yearF)) && (!section || (section === "-" ? !q.section : q.section === section)) && (!module || q.module === module) && (!state || q.approval_status === state) && q.question_text.toLowerCase().includes(search.toLowerCase()));
   const drafts = filtered.filter(q => q.approval_status !== "approved");
 
   async function approveAll() {
@@ -133,6 +137,7 @@ function Bank() {
   return <>
     <h1>Question Bank</h1><Notice error={form ? "" : error} ok={ok} />
     {form ? <section className="card"><h2>{form.id ? "Edit question" : "New question"}</h2><form onSubmit={save}>
+      <label>Trade</label><select className="field" value={form.trade} onChange={e => setForm({ ...form, trade: e.target.value })}>{trades.map(t => <option key={t.name}>{t.name}</option>)}</select>
       <label>Section</label><select className="field" value={form.section} onChange={e => setForm({ ...form, section: e.target.value })}>{SECTIONS.map(x => <option key={x}>{x}</option>)}</select>
       <label>Year</label><select className="field" value={form.year} onChange={e => setForm({ ...form, year: Number(e.target.value) })}><option value={1}>1st year</option><option value={2}>2nd year</option></select>
       <label>Module</label><input className="field" list="modules" value={form.module} onChange={e => setForm({ ...form, module: e.target.value })} placeholder="Choose or type a module name" /><datalist id="modules">{MODULES.filter(m => m.section === form.section && m.year === form.year).map(m => <option key={m.name} value={m.name} />)}</datalist>
@@ -153,7 +158,8 @@ function Bank() {
         <button className="link" onClick={sample}>Download sample CSV</button></div>
     </section>}
     <section className="card">
-      <p>{SECTIONS.map(x => <span className="tag" key={x} style={{ marginRight: 6 }}>{x}: {list.filter(q => q.section === x && q.approval_status === "approved").length}</span>)}</p>
+      <label htmlFor="tf">Trade</label><select id="tf" className="field" value={tradeF} onChange={e => { setTradeF(e.target.value); setModule(""); setShown(50); }}>{trades.map(t => <option key={t.name} value={t.name}>{t.name} ({list.filter(q => q.trade === t.name).length})</option>)}</select>
+      <p>{SECTIONS.map(x => <span className="tag" key={x} style={{ marginRight: 6 }}>{x}: {list.filter(q => q.trade === tradeF && q.section === x && q.approval_status === "approved").length}</span>)}</p>
       <select className="field" value={yearF} onChange={e => { setYearF(e.target.value); setModule(""); setShown(50); }}><option value="">All years</option><option value="1">1st year</option><option value="2">2nd year</option></select>
       <select className="field" value={section} onChange={e => { setSection(e.target.value); setModule(""); setShown(50); }}><option value="">All sections</option>{SECTIONS.map(x => <option key={x}>{x}</option>)}<option value="-">No section</option></select>
       <select className="field" value={module} onChange={e => { setModule(e.target.value); setShown(50); }}><option value="">All modules</option>{modules.map(x => <option key={x}>{x}</option>)}</select>
