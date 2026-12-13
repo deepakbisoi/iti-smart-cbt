@@ -17,6 +17,8 @@ const STUDENT_DOMAIN = "students.iticbt.local";
 /** A Student ID is turned into a private login address. A real email is used as typed. */
 export function loginEmail(idOrEmail: string) {
   const v = idOrEmail.trim().toLowerCase();
+  const d = v.replace(/[\s+-]/g, "");
+  if (/^(91)?[6-9]\d{9}$/.test(d)) return `${d.slice(-10)}@phone.iticbt.local`;
   return v.includes("@") ? v : `${v.replace(/[^a-z0-9._-]/g, "-")}@${STUDENT_DOMAIN}`;
 }
 

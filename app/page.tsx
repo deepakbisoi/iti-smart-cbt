@@ -11,7 +11,8 @@ export default function Home() {
   const [who, setWho] = useState<"student" | "admin">("student");
   const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"login" | "signup">("login"); const [info, setInfo] = useState("");
-  const [su, setSu] = useState({ name: "", email: "", password: "", trade: "Turner", year: "1st Year", code: "" });
+  const [su, setSu] = useState({ name: "", email: "", password: "", trade: "Turner", year: "1st Year", code: "", phone: "" });
+  const [via, setVia] = useState<"email" | "mobile">("email");
   const router = useRouter();
   useEffect(() => {
     (async () => {
@@ -40,10 +41,18 @@ export default function Home() {
       const { data: college, error: ce } = await s.rpc("institute_by_code", { p_code: code });
       if (ce) throw ce;
       if (!college) throw new Error("This college code is not correct. Ask your instructor for the code.");
+      if (su.password.length < 6) throw new Error("Password needs at least 6 characters.");
+      if (via === "mobile") {
+        const r = await s.rpc("signup_with_phone", { p: { name: su.name, phone: su.phone, password: su.password, trade: su.trade, year: su.year, code } });
+        if (r.error) throw r.error;
+        const digits = su.phone.replace(/\D/g, "").slice(-10);
+        const { error: le } = await s.auth.signInWithPassword({ email: `${digits}@phone.iticbt.local`, password: su.password });
+        if (le) throw le;
+        router.push("/dashboard"); return;
+      }
       const email = su.email.trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("Enter a valid email address.");
-      if (su.password.length < 6) throw new Error("Password needs at least 6 characters.");
-      const { data, error } = await s.auth.signUp({ email, password: su.password, options: { data: { full_name: su.name.trim(), trade: su.trade, year: su.year, institute_code: code } } });
+      const { data, error } = await s.auth.signUp({ email, password: su.password, options: { data: { full_name: su.name.trim(), trade: su.trade, year: su.year, institute_code: code, phone: su.phone } } });
       if (error) throw error;
       if (data.session) { router.push("/dashboard"); return; }
       setInfo("Account created. Open the email we sent you, tap the confirm link, then log in here."); setMode("login"); setBusy(false);
@@ -62,9 +71,17 @@ export default function Home() {
         <button type="button" className={mode === "signup" ? "btn" : "btn secondary"} onClick={() => { setMode("signup"); setError(""); setInfo(""); }}>Create account</button>
       </div>}
       {who === "student" && mode === "signup" ? <form onSubmit={signup}>
-        <p className="muted">Create your own account with your email. You need the college code from your instructor.</p>
+        <p className="muted">Create your own account with your email or mobile number. You need the college code from your instructor.</p>
         <label htmlFor="sn">Full name</label><input id="sn" className="field" required autoComplete="name" value={su.name} onChange={e => setSu({ ...su, name: e.target.value })} />
-        <label htmlFor="se">Email (Gmail, Yahoo or any)</label><input id="se" className="field" type="email" required autoCapitalize="none" autoComplete="email" value={su.email} onChange={e => setSu({ ...su, email: e.target.value })} />
+        <div className="actions" role="group" aria-label="Sign up with">
+          <button type="button" className={via === "email" ? "btn" : "btn secondary"} onClick={() => setVia("email")}>Use email</button>
+          <button type="button" className={via === "mobile" ? "btn" : "btn secondary"} onClick={() => setVia("mobile")}>Use mobile number</button>
+        </div>
+        {via === "email"
+          ? <><label htmlFor="se">Email (Gmail, Yahoo or any)</label><input id="se" className="field" type="email" required autoCapitalize="none" autoComplete="email" value={su.email} onChange={e => setSu({ ...su, email: e.target.value })} />
+              <label htmlFor="sm2">Mobile number (optional)</label><input id="sm2" className="field" type="tel" inputMode="numeric" autoComplete="tel" value={su.phone} onChange={e => setSu({ ...su, phone: e.target.value })} placeholder="10-digit number" /></>
+          : <><label htmlFor="sm">Mobile number</label><input id="sm" className="field" type="tel" inputMode="numeric" required pattern="(\+?91[\- ]?)?[6-9][0-9]{9}" autoComplete="tel" value={su.phone} onChange={e => setSu({ ...su, phone: e.target.value })} placeholder="10-digit number" />
+              <p className="muted">You will log in with this number and your password.</p></>}
         <label htmlFor="sp">Create a password (at least 6 characters)</label><input id="sp" className="field" type={show ? "text" : "password"} required minLength={6} autoComplete="new-password" value={su.password} onChange={e => setSu({ ...su, password: e.target.value })} />
         <label className="check"><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} /> Show password</label>
         <label htmlFor="st">Trade</label><select id="st" className="field" value={su.trade} onChange={e => setSu({ ...su, trade: e.target.value })}>{["Turner", "Fitter", "Electrician", "Mechanic Motor Vehicle", "Welder", "COPA", "Other"].map(t => <option key={t}>{t}</option>)}</select>
@@ -74,9 +91,9 @@ export default function Home() {
         <button className="btn full" disabled={busy}>{busy ? "Creating..." : "Create account"}</button>
       </form> : <>
       {info && <p className="success" role="status">{info}</p>}
-      <p className="muted">{who === "student" ? "Sign in with your Student ID or email, and your password." : "Admin sign in for instructors. New admins are added by an existing admin."}</p>
+      <p className="muted">{who === "student" ? "Sign in with your Student ID, email or mobile number, and your password." : "Admin sign in for instructors. New admins are added by an existing admin."}</p>
       <form onSubmit={login}>
-        <label htmlFor="id">{who === "student" ? "Student ID or email" : "Admin ID or email"}</label>
+        <label htmlFor="id">{who === "student" ? "Student ID, email or mobile number" : "Admin ID or email"}</label>
         <input id="id" className="field" required autoCapitalize="none" autoComplete="username" value={id} onChange={e => setId(e.target.value)} placeholder={who === "student" ? "e.g. TUR2601" : "Admin ID or email"} />
         <label htmlFor="pw">Password</label>
         <input id="pw" className="field" type={show ? "text" : "password"} required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter password" />
