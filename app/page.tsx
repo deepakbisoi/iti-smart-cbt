@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { errorText, loginEmail } from "@/lib/util";
 import { InstallButton } from "@/components/pwa";
+import { useTrades } from "@/lib/trades";
 
 export default function Home() {
   const [id, setId] = useState(""); const [password, setPassword] = useState("");
@@ -13,7 +14,8 @@ export default function Home() {
   const [mode, setMode] = useState<"login" | "signup">("login"); const [info, setInfo] = useState("");
   const [su, setSu] = useState({ name: "", email: "", password: "", trade: "Turner", year: "1st Year", code: "", phone: "" });
   const [via, setVia] = useState<"email" | "mobile">("email");
-  const router = useRouter();
+  const router = useRouter(); const trades = useTrades();
+  const tradeYears = trades.find(t => t.name === su.trade)?.years ?? 2;
   useEffect(() => {
     (async () => {
       try { const { data } = await createClient().auth.getSession(); if (data.session) router.replace("/dashboard"); }
@@ -84,8 +86,8 @@ export default function Home() {
               <p className="muted">You will log in with this number and your password.</p></>}
         <label htmlFor="sp">Create a password (at least 6 characters)</label><input id="sp" className="field" type={show ? "text" : "password"} required minLength={6} autoComplete="new-password" value={su.password} onChange={e => setSu({ ...su, password: e.target.value })} />
         <label className="check"><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} /> Show password</label>
-        <label htmlFor="st">Trade</label><select id="st" className="field" value={su.trade} onChange={e => setSu({ ...su, trade: e.target.value })}>{["Turner", "Fitter", "Electrician", "Mechanic Motor Vehicle", "Welder", "COPA", "Other"].map(t => <option key={t}>{t}</option>)}</select>
-        <label htmlFor="sy">Year</label><select id="sy" className="field" value={su.year} onChange={e => setSu({ ...su, year: e.target.value })}><option>1st Year</option><option>2nd Year</option></select>
+        <label htmlFor="st">Trade</label><select id="st" className="field" value={su.trade} onChange={e => setSu({ ...su, trade: e.target.value, year: "1st Year" })}>{trades.map(t => <option key={t.name}>{t.name}</option>)}</select>
+        <label htmlFor="sy">Year</label><select id="sy" className="field" value={su.year} onChange={e => setSu({ ...su, year: e.target.value })}><option>1st Year</option>{tradeYears > 1 && <option>2nd Year</option>}</select>
         <label htmlFor="sc">College code</label><input id="sc" className="field" required autoCapitalize="characters" autoComplete="off" value={su.code} onChange={e => setSu({ ...su, code: e.target.value })} placeholder="6 letters or numbers" />
         {error && <p className="error">{error}</p>}
         <button className="btn full" disabled={busy}>{busy ? "Creating..." : "Create account"}</button>

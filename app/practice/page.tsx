@@ -40,10 +40,10 @@ export default function Practice() {
   return <><Header title="PRACTICE" /><main className="wrap">
     <div className="row"><h1>Practice tests</h1><button className="btn secondary" onClick={() => router.push("/dashboard")}>Back</button></div>
     <Notice error={perr || error} />
-    {items?.length === 0 && !error && <p className="card">No practice questions are open yet. Ask your instructor to approve questions.</p>}
+    {items?.length === 0 && !error && <p className="card">Practice questions for <b>{profile?.trade || "your trade"}</b> are being added. Please check again soon, or ask your instructor.</p>}
     {!!items?.length && <>
       <section className="card"><h2>Step 1: Trade</h2>
-        <div className="actions"><button className="btn" type="button" aria-pressed="true">Turner</button></div></section>
+        <div className="actions"><button className="btn" type="button" aria-pressed="true">{profile?.trade || "Turner"}</button></div></section>
       <section className="card"><h2>Step 2: Year</h2>
         <div className="actions">{[1, 2].map(y => { const n = items.filter(i => i.year === y).reduce((a, i) => a + i.available, 0);
           return <button key={y} type="button" className={year === y ? "btn" : "btn secondary"} aria-pressed={year === y} disabled={!n} onClick={() => { setYear(y); setSubject(null); setPicked([]); }}>{y === 1 ? "1st Year" : "2nd Year"} <small>({n} questions)</small></button>; })}</div>
