@@ -73,6 +73,7 @@ export default function ExamPage() {
         if (!ex.data) throw new Error("This examination is not available.");
         let local = 0; try { local = open ? Number(localStorage.getItem(`cbt-warnings-${open.id}`)) || 0 : 0; } catch { /* storage blocked */ }
         warnCount.current = Math.max(open?.warnings || 0, local); setWarnings(warnCount.current);
+        try { const c = sessionStorage.getItem(`cbt-code-${id}`); if (c) setCode(c); } catch { /* ignore */ }
         setRunning(!!open); setExam(ex.data);
       } catch (e) { setError(errorText(e)); }
     })();

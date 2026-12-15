@@ -18,8 +18,12 @@ export function useProfile(need?: "admin" | "student") {
         const s = createClient();
         const { data: { session } } = await s.auth.getSession();
         if (!session) { router.replace("/"); return; }
-        const { data, error } = await s.from("profiles").select("id,full_name,role,trade,student_code,is_owner").eq("id", session.user.id).maybeSingle();
-        if (error) throw error;
+        let cached: Profile | null = null;
+        try { const c = JSON.parse(sessionStorage.getItem("iti-prof") || "null"); if (c && c.id === session.user.id) cached = c; } catch { /* storage blocked */ }
+        const fetchP = async () => { const r = await s.from("profiles").select("id,full_name,role,trade,student_code,is_owner").eq("id", session.user.id).maybeSingle(); if (r.error) throw r.error; return r.data; };
+        let data = cached;
+        if (cached) fetchP().then(d => { if (d) { try { sessionStorage.setItem("iti-prof", JSON.stringify(d)); } catch { /* ignore */ } } }).catch(() => {});
+        else { data = await fetchP(); if (data) { try { sessionStorage.setItem("iti-prof", JSON.stringify(data)); } catch { /* ignore */ } } }
         if (!data) { setError("Your profile is not set up. Contact the administrator."); return; }
         if (need === "admin" && data.role !== "admin") { router.replace("/dashboard"); return; }
         if (need === "student" && data.role === "admin") { router.replace("/admin"); return; }
@@ -33,7 +37,7 @@ export function useProfile(need?: "admin" | "student") {
 export function Header({ title, admin, children }: { title?: string; admin?: boolean; children?: React.ReactNode }) {
   const router = useRouter();
   const path = usePathname();
-  async function logout() { await createClient().auth.signOut(); router.replace("/"); }
+  async function logout() { try { sessionStorage.removeItem("iti-prof"); } catch { /* ignore */ } await createClient().auth.signOut(); router.replace("/"); }
   const [owner, setOwner] = useState(false);
   useEffect(() => {
     if (!admin) return;
