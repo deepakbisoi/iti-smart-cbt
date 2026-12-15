@@ -10,5 +10,6 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#092b66", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body>{children}<ServiceWorker /></body></html>;
+  const sb = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  return <html lang="en"><head>{sb && <link rel="preconnect" href={sb} crossOrigin="anonymous" />}</head><body>{children}<ServiceWorker /></body></html>;
 }

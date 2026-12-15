@@ -44,6 +44,7 @@ export function Header({ title, admin, children }: { title?: string; admin?: boo
     (async () => {
       try {
         const s = createClient(); const { data: { session } } = await s.auth.getSession(); if (!session) return;
+        try { const c = JSON.parse(sessionStorage.getItem("iti-prof") || "null"); if (c && c.id === session.user.id && typeof c.is_owner === "boolean") { setOwner(c.is_owner); return; } } catch { /* storage blocked */ }
         const { data } = await s.from("profiles").select("is_owner").eq("id", session.user.id).maybeSingle();
         setOwner(!!data?.is_owner);
       } catch { /* menu stays short */ }

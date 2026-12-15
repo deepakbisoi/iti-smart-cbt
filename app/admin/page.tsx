@@ -12,17 +12,19 @@ function Overview() {
     (async () => {
       try {
         const s = createClient();
-        const f = await s.rpc("finalize_expired"); if (f.error) throw f.error;
         const count = { count: "exact" as const, head: true };
-        const all = await Promise.all([
+        const [f, g, ...all] = await Promise.all([
+          s.rpc("finalize_expired"),
+          s.rpc("admin_signups", { p: { action: "count" } }),
           s.from("profiles").select("id", count).eq("role", "student"),
           s.from("questions").select("id", count),
           s.from("exams").select("id", count).eq("kind", "official"),
           s.from("attempts").select("id,exams!inner(kind)", count).eq("exams.kind", "official"),
         ]);
+        if (f.error) throw f.error;
         all.forEach(r => { if (r.error) throw r.error; });
         setN(all.map(r => r.count || 0));
-        const g = await s.rpc("admin_signups", { p: { action: "count" } }); setFresh(Number(g.data?.new || 0));
+        setFresh(Number(g.data?.new || 0));
       } catch (e) { setError(errorText(e)); }
     })();
   }, []);

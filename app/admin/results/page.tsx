@@ -17,10 +17,14 @@ function Results() {
   const load = useCallback(async () => {
     try {
       const s = createClient();
-      const f = await s.rpc("finalize_expired"); if (f.error) throw f.error;
-      const e = await s.from("exams").select("id,title").eq("kind", "official").order("created_at", { ascending: false }); if (e.error) throw e.error;
-      const p = await fetchAll<Person>((a, b) => s.from("profiles").select("id,full_name,student_code,trade").order("id").range(a, b));
-      setAttempts(await fetchAll<Attempt>((a, b) => s.from("attempts").select("id,exam_id,student_id,status,score,percentage,correct_count,wrong_count,unanswered_count,submitted_at,warnings,terminated_reason").order("started_at", { ascending: false }).order("id").range(a, b)));
+      const [f, e, p, at] = await Promise.all([
+        s.rpc("finalize_expired"),
+        s.from("exams").select("id,title").eq("kind", "official").order("created_at", { ascending: false }),
+        fetchAll<Person>((a, b) => s.from("profiles").select("id,full_name,student_code,trade").order("id").range(a, b)),
+        fetchAll<Attempt>((a, b) => s.from("attempts").select("id,exam_id,student_id,status,score,percentage,correct_count,wrong_count,unanswered_count,submitted_at,warnings,terminated_reason").order("started_at", { ascending: false }).order("id").range(a, b)),
+      ]);
+      if (f.error) throw f.error; if (e.error) throw e.error;
+      setAttempts(at);
       setPeople(Object.fromEntries(p.map(x => [x.id, x]))); setExams(e.data || []);
       const official = new Set((e.data || []).map(x => x.id));
       setAttempts(list => list.filter(a => official.has(a.exam_id)));
