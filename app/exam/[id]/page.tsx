@@ -70,11 +70,13 @@ export default function ExamPage() {
         if (ex.error) throw ex.error; if (at.error) throw at.error;
         const open = at.data?.find(a => a.status === "in_progress");
         if (!open && at.data?.length) { router.replace(`/result/${at.data[0].id}`); return; }
-        if (!ex.data) throw new Error("This examination is not available.");
+        let exam: Exam | null = ex.data as Exam | null;
+        if (!exam && !open) { const c = await s.rpc("exam_card", { p_id: id }); if (c.error) throw c.error; exam = ((c.data as Exam[] | null) || [])[0] || null; }
+        if (!exam) throw new Error("This examination is not available.");
         let local = 0; try { local = open ? Number(localStorage.getItem(`cbt-warnings-${open.id}`)) || 0 : 0; } catch { /* storage blocked */ }
         warnCount.current = Math.max(open?.warnings || 0, local); setWarnings(warnCount.current);
         try { const c = sessionStorage.getItem(`cbt-code-${id}`); if (c) setCode(c); } catch { /* ignore */ }
-        setRunning(!!open); setExam(ex.data);
+        setRunning(!!open); setExam(exam);
       } catch (e) { setError(errorText(e)); }
     })();
   }, [profile, id, router]);
