@@ -18,21 +18,22 @@ export default function Home() {
   const tradeYears = trades.find(t => t.name === su.trade)?.years ?? 2;
   useEffect(() => {
     (async () => {
-      try { const { data } = await createClient().auth.getSession(); if (data.session) router.replace("/dashboard"); }
+      try { const { data } = await createClient().auth.getSession(); if (data.session) { let adm = false; try { adm = JSON.parse(sessionStorage.getItem("iti-prof") || "null")?.role === "admin"; } catch { /* ignore */ } router.replace(adm ? "/admin" : "/dashboard"); } }
       catch (e) { setError(errorText(e)); }
     })();
   }, [router]);
   async function login(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError("");
     try {
-      const { error } = await createClient().auth.signInWithPassword({ email: loginEmail(id), password });
+      const sb = createClient();
+      const { data: si, error } = await sb.auth.signInWithPassword({ email: loginEmail(id), password });
       if (error) throw error;
-      const { data: u } = await createClient().auth.getUser();
-      const { data: prof } = await createClient().from("profiles").select("role").eq("id", u.user?.id || "").maybeSingle();
+      const { data: prof } = await sb.from("profiles").select("id,full_name,role,trade,student_code,is_owner").eq("id", si.user?.id || "").maybeSingle();
+      if (prof) { try { sessionStorage.setItem("iti-prof", JSON.stringify(prof)); } catch { /* ignore */ } }
       const isAdmin = prof?.role === "admin";
       if (who === "admin" && !isAdmin) { await createClient().auth.signOut(); throw new Error("This account is not an admin. Choose Student to log in."); }
       if (who === "student" && isAdmin) { await createClient().auth.signOut(); throw new Error("This is an admin account. Choose Admin to log in."); }
-      router.push("/dashboard");
+      router.replace(isAdmin ? "/admin" : "/dashboard");
     } catch (err) { setError(errorText(err)); setBusy(false); }
   }
   async function signup(e: React.FormEvent) {
