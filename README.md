@@ -53,3 +53,4 @@ Instructor role, Play Store APK, bilingual question papers, AI question generati
 
 Starter questions are written from DGT syllabus topics. They are not past examination papers.
 Syllabus: https://dgt.gov.in/sites/default/files/2023-12/Turner_CTS2.0_NSQF-4.pdf
+Database: Supabase Mumbai
